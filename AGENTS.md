@@ -177,9 +177,12 @@ clothes.
 **Two traps before you start.** The baseline gate rebuilds `tests/FormatCapabilities.Probe` with a nested
 `dotnet build`, so in a worktree where that project has not been restored it fails with
 `CS0006 ... net11.0/ref/...dll could not be found`. That is not a regression - exclude it and say so.
-And in a worktree created before the move to a single target framework, a test project may still be built
-for `net10.0` as well; `-f net11.0` on every run pins the leg you mean (single-targeted projects ignore the
-flag, so it is right either way).
+**This tree is single-targeted (`net11.0`) since `a2387fd`** — `net10.0` assets are gone, so `-f net10.0`
+fails outright. A worktree created before that commit still carries the old multi-targeted projects;
+`-f net11.0` pins the leg you mean there and is harmless now (single-targeted projects ignore the flag).
+**Do not re-add a second target to "keep compatibility"**: the old pair was identical by construction
+(`grep -rn "NET11_0_OR_GREATER|#if NET" src/` was empty), so it bought a caller nothing and cost a second
+assembly per package.
 
 A green suite says the tests pass, not that they would fail. An **ablation** answers the second question:
 break one protection at a time and see whether anything goes red. Red means the protection is pinned;
