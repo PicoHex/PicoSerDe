@@ -3,103 +3,101 @@
 using System; using System.Buffers; using System.Text;
 using PicoSerDe.Core; using PicoToml;
 namespace FormatCapabilities.Probe;
-
 internal static class FormatCapabilities_Probe_ProbeDto_3ef273a25f945351TomlInner {
-    internal static void Serialize(TomlWriter tw, FormatCapabilities.Probe.ProbeDto value) {
-        tw.WriteKeyValue("D"u8, value.D.ToString(System.Globalization.CultureInfo.InvariantCulture));
-        tw.WriteKeyValue("F"u8, value.F);
-        tw.WriteKeyValue("N"u8, value.N);
-        tw.WriteKeyValue("Name"u8, value.Name);
-        tw.WriteKeyValue("When"u8, value.When.ToString("O"));
-    }
-    internal static FormatCapabilities.Probe.ProbeDto Deserialize(ref TomlReader r) {
-        var o = new FormatCapabilities.Probe.ProbeDto();
-        var __section = r.TablePath.ToArray();
-        r.Read();
-        while (true) {
-            if (r.TokenType == TokenType.PropertyName) {
-                var k = r.KeySpan;
-                switch (k.Length)
-                {
-                    case 1:
-                        if (TextHelpers.Eq(k, "D"u8)) {
-                            if (r.IsNullLiteral)
-                            {
-                                throw new System.FormatException($"null value for non-nullable member D");
-                            }
-                            else
-                            {
-                            o.D = decimal.Parse(Encoding.UTF8.GetString(r.ValueSpan), System.Globalization.CultureInfo.InvariantCulture);
-                            }
-                        }
-                        else if (TextHelpers.Eq(k, "F"u8)) {
-                            if (r.IsNullLiteral)
-                            {
-                                throw new System.FormatException($"null value for non-nullable member F");
-                            }
-                            else
-                            {
-                            if (!r.TryGetFloat64(out var __v)) throw new System.FormatException($"Expected a floating-point number at offset {r.BytesConsumed}");
-                            o.F = __v;
-                            }
-                        }
-                        else if (TextHelpers.Eq(k, "N"u8)) {
-                            if (r.IsNullLiteral)
-                            {
-                                throw new System.FormatException($"null value for non-nullable member N");
-                            }
-                            else
-                            {
-                            if (!r.TryGetInt32(out var __v)) throw new System.FormatException($"Expected an integer at offset {r.BytesConsumed}");
-                            o.N = __v;
-                            }
-                        }
-                        break;
-                    case 4:
-                        if (TextHelpers.Eq(k, "Name"u8)) {
-                            if (r.IsNullLiteral)
-                            {
-                                o.Name = null!;
-                            }
-                            else
-                            {
-                            o.Name = Encoding.UTF8.GetString(r.ValueSpan);
-                            }
-                        }
-                        else if (TextHelpers.Eq(k, "When"u8)) {
-                            if (r.IsNullLiteral)
-                            {
-                                throw new System.FormatException($"null value for non-nullable member When");
-                            }
-                            else
-                            {
-                            var __raw = Encoding.UTF8.GetString(r.ValueSpan);
-                            if (!System.DateTime.TryParse(__raw, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out var __dt)) throw new System.FormatException($"Invalid DateTime at offset {r.BytesConsumed}");
-
-                            o.When = __dt;
-                            }
-                        }
-                        break;
-                }
-                if (!r.Read()) break;
-                continue;
-            }
-            if (r.TokenType == TokenType.ObjectStart) {
-                if (TextHelpers.Eq(r.TablePath, __section)) {
-                    if (!r.Read()) break; // dotted key re-opening this table
-                    continue;
-                }
-                var __childPos = r.BytesConsumed;
-                if (r.TablePath.Length > __section.Length + 1
-                    && r.TablePath[__section.Length] == (byte)'.'
-                    && MemoryExtensions.SequenceEqual(r.TablePath.Slice(0, __section.Length), __section)) {
-                    var __child = r.TablePath.Slice(__section.Length + 1);
-                    if (r.TokenType == TokenType.ObjectStart && r.BytesConsumed == __childPos) break;
-                    continue;
-                }
-            }
-            break;
-        }
-        return o;
-    }
+internal static void Serialize(TomlWriter tw, FormatCapabilities.Probe.ProbeDto value) {
+tw.WriteKeyValue("D"u8, value.D.ToString(System.Globalization.CultureInfo.InvariantCulture));
+tw.WriteKeyValue("F"u8, value.F);
+tw.WriteKeyValue("N"u8, value.N);
+tw.WriteKeyValue("Name"u8, value.Name);
+tw.WriteKeyValue("When"u8, value.When.ToString("O"));
+}
+internal static FormatCapabilities.Probe.ProbeDto Deserialize(ref TomlReader r) {
+var o = new FormatCapabilities.Probe.ProbeDto();
+var __section = r.TablePath.ToArray();
+r.Read();
+while (true) {
+if (r.TokenType == TokenType.PropertyName) {
+var k = r.KeySpan;
+switch (k.Length)
+{
+case 1:
+if (TextHelpers.Eq(k, "D"u8)) {
+if (r.IsNullLiteral)
+{
+throw new System.FormatException($"null value for non-nullable member D");
+}
+else
+{
+o.D = decimal.Parse(Encoding.UTF8.GetString(r.ValueSpan), System.Globalization.CultureInfo.InvariantCulture);
+}
+}
+else if (TextHelpers.Eq(k, "F"u8)) {
+if (r.IsNullLiteral)
+{
+throw new System.FormatException($"null value for non-nullable member F");
+}
+else
+{
+if (!r.TryGetFloat64(out var __v)) throw new System.FormatException($"Expected a floating-point number at offset {r.BytesConsumed}");
+o.F = __v;
+}
+}
+else if (TextHelpers.Eq(k, "N"u8)) {
+if (r.IsNullLiteral)
+{
+throw new System.FormatException($"null value for non-nullable member N");
+}
+else
+{
+if (!r.TryGetInt32(out var __v)) throw new System.FormatException($"Expected an integer at offset {r.BytesConsumed}");
+o.N = __v;
+}
+}
+break;
+case 4:
+if (TextHelpers.Eq(k, "Name"u8)) {
+if (r.IsNullLiteral)
+{
+o.Name = null!;
+}
+else
+{
+o.Name = Encoding.UTF8.GetString(r.ValueSpan);
+}
+}
+else if (TextHelpers.Eq(k, "When"u8)) {
+if (r.IsNullLiteral)
+{
+throw new System.FormatException($"null value for non-nullable member When");
+}
+else
+{
+var __raw = Encoding.UTF8.GetString(r.ValueSpan);
+if (!System.DateTime.TryParse(__raw, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out var __dt)) throw new System.FormatException($"Invalid DateTime at offset {r.BytesConsumed}");
+o.When = __dt;
+}
+}
+break;
+}
+if (!r.Read()) break;
+continue;
+}
+if (r.TokenType == TokenType.ObjectStart) {
+if (TextHelpers.Eq(r.TablePath, __section)) {
+if (!r.Read()) break; // dotted key re-opening this table
+continue;
+}
+var __childPos = r.BytesConsumed;
+if (r.TablePath.Length > __section.Length + 1
+&& r.TablePath[__section.Length] == (byte)'.'
+&& MemoryExtensions.SequenceEqual(r.TablePath.Slice(0, __section.Length), __section)) {
+var __child = r.TablePath.Slice(__section.Length + 1);
+if (r.TokenType == TokenType.ObjectStart && r.BytesConsumed == __childPos) break;
+continue;
+}
+}
+break;
+}
+return o;
+}
 }

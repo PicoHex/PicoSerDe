@@ -293,7 +293,12 @@ public sealed class MsgPackSerializerGenerator : IIncrementalGenerator
             if (hintNames.Add(hintName))
                 spc.AddSource(
                     hintName,
-                    SourceText.From(GenDictInner(cleanName, sn, dictProp), Encoding.UTF8)
+                    SourceText.From(
+                        PicoSerDe.Gen.SourceCompaction.Compact(
+                            GenDictInner(cleanName, sn, dictProp)
+                        ),
+                        Encoding.UTF8
+                    )
                 );
         }
 
@@ -317,9 +322,11 @@ public sealed class MsgPackSerializerGenerator : IIncrementalGenerator
             spc.AddSource(
                 hintName,
                 SourceText.From(
-                    polyTarget.FullyQualifiedName is not null
-                        ? GenPolyInner(fullName, sn, polyTarget)
-                        : GenInner(fullName, sn, props),
+                    PicoSerDe.Gen.SourceCompaction.Compact(
+                        polyTarget.FullyQualifiedName is not null
+                            ? GenPolyInner(fullName, sn, polyTarget)
+                            : GenInner(fullName, sn, props)
+                    ),
                     Encoding.UTF8
                 )
             );
@@ -364,7 +371,10 @@ public sealed class MsgPackSerializerGenerator : IIncrementalGenerator
                 );
                 continue;
             }
-            spc.AddSource(hintName, SourceText.From(code, Encoding.UTF8));
+            spc.AddSource(
+                hintName,
+                SourceText.From(PicoSerDe.Gen.SourceCompaction.Compact(code), Encoding.UTF8)
+            );
         }
     }
 

@@ -2,146 +2,137 @@
 #nullable enable
 using System; using System.Buffers; using System.Text;
 using PicoSerDe.Core; using PicoJetson;
-
 namespace FormatCapabilities.Probe;
-
-    file static class S13JsonJsonSer
-    {
-        public static void Serialize(IBufferWriter<byte> writer, S13Json value, global::PicoSerDe.Core.SerOptions? options)
-        {
-            var __opts = (global::PicoJetson.JsonOptions?)options;
-            var jw = new JsonWriter(writer, indented: __opts?.Indented ?? false, maxDepth: __opts?.MaxDepth ?? 63, options: __opts);
-            jw.WriteStartObject();
-            var __policy = jw.Options?.PropertyNamingPolicy;
-            if (__policy is null)
-                jw.WritePropertyName("V"u8);
-            else
-                jw.WritePropertyName(__policy.ConvertName("V") ?? "V");
-            jw.WriteStartObject();
-            foreach (var __kvp in value.V)
-            {
-                jw.WritePropertyName(__kvp.Key);
-                if (__kvp.Value == null)
-                    jw.WriteNull();
-                else {
-                    jw.WriteNumber(__kvp.Value.Value);
-                }
-            }
-            jw.WriteEndObject();
-            jw.WriteEndObject();
-        }
-    }
-
-    file static class S13JsonJsonDeserializer
-    {
-        public static S13Json Deserialize(ReadOnlySpan<byte> data, global::PicoSerDe.Core.SerOptions? options)
-        {
-            var __opts = (global::PicoJetson.JsonOptions?)options;
-            var reader = new JsonReader(data, maxDepth: __opts?.MaxDepth ?? 256, options: __opts);
-            try
-            {
-                S13Json? result;
-                var __status = S13JsonStreaming.DeserializeStreaming(ref reader, null, out result);
-                if (__status == ReadStatus.EndOfInput)
-                    throw __PicoJsonCold.Err("Expected a JSON object at offset ", reader.BytesConsumed, " but found " + reader.TokenType + ".");
-                if (__status == ReadStatus.NeedMoreData)
-                    throw new System.FormatException("Unexpected end of stream while parsing.");
-                if (reader.Read()) throw __PicoJsonCold.Err("Unexpected data after the document at offset ", reader.BytesConsumed);
-                return result!;
-            }
-            finally
-            {
-                reader.Dispose();
-            }
-        }
-    }
-
+file static class S13JsonJsonSer
+{
+public static void Serialize(IBufferWriter<byte> writer, S13Json value, global::PicoSerDe.Core.SerOptions? options)
+{
+var __opts = (global::PicoJetson.JsonOptions?)options;
+var jw = new JsonWriter(writer, indented: __opts?.Indented ?? false, maxDepth: __opts?.MaxDepth ?? 63, options: __opts);
+jw.WriteStartObject();
+var __policy = jw.Options?.PropertyNamingPolicy;
+if (__policy is null)
+jw.WritePropertyName("V"u8);
+else
+jw.WritePropertyName(__policy.ConvertName("V") ?? "V");
+jw.WriteStartObject();
+foreach (var __kvp in value.V)
+{
+jw.WritePropertyName(__kvp.Key);
+if (__kvp.Value == null)
+jw.WriteNull();
+else {
+jw.WriteNumber(__kvp.Value.Value);
+}
+}
+jw.WriteEndObject();
+jw.WriteEndObject();
+}
+}
+file static class S13JsonJsonDeserializer
+{
+public static S13Json Deserialize(ReadOnlySpan<byte> data, global::PicoSerDe.Core.SerOptions? options)
+{
+var __opts = (global::PicoJetson.JsonOptions?)options;
+var reader = new JsonReader(data, maxDepth: __opts?.MaxDepth ?? 256, options: __opts);
+try
+{
+S13Json? result;
+var __status = S13JsonStreaming.DeserializeStreaming(ref reader, null, out result);
+if (__status == ReadStatus.EndOfInput)
+throw __PicoJsonCold.Err("Expected a JSON object at offset ", reader.BytesConsumed, " but found " + reader.TokenType + ".");
+if (__status == ReadStatus.NeedMoreData)
+throw new System.FormatException("Unexpected end of stream while parsing.");
+if (reader.Read()) throw __PicoJsonCold.Err("Unexpected data after the document at offset ", reader.BytesConsumed);
+return result!;
+}
+finally
+{
+reader.Dispose();
+}
+}
+}
 file static class S13JsonSerDeRegistration
 {
-    [System.Runtime.CompilerServices.ModuleInitializer]
-    internal static void Register()
-    {
-        global::PicoJetson.JsonSerializer.Register<global::FormatCapabilities.Probe.S13Json>(
-            S13JsonJsonSer.Serialize, S13JsonJsonDeserializer.Deserialize);
-        global::PicoJetson.JsonSerializer.RegisterStreaming<
+[System.Runtime.CompilerServices.ModuleInitializer]
+internal static void Register()
+{
+global::PicoJetson.JsonSerializer.Register<global::FormatCapabilities.Probe.S13Json>(
+S13JsonJsonSer.Serialize, S13JsonJsonDeserializer.Deserialize);
+global::PicoJetson.JsonSerializer.RegisterStreaming<
 global::FormatCapabilities.Probe.S13Json>(S13JsonStreaming.DeserializeStreaming);
-    }
 }
-
+}
 file static class S13JsonStreaming
 {
-    internal static ReadStatus DeserializeStreaming(ref JsonReader reader, S13Json? partial, out S13Json? result)
-    {
-        result = partial ?? new S13Json();
-
-
-        // ReadStart runs on the first invocation only.
-        if (!reader.IsResumed)
-        {
-            if (!reader.Read()) return reader.NeedsMoreData ? ReadStatus.NeedMoreData : reader.TokenType != TokenType.None ? ReadStatus.Success : ReadStatus.EndOfInput;
-            if (reader.TokenType == TokenType.Null) { result = null; return ReadStatus.Success; }
-            if (reader.TokenType != TokenType.ObjectStart) throw __PicoJsonCold.Err("Expected a JSON object at offset ", reader.BytesConsumed, " but found " + reader.TokenType + ".");
-        }
-
-        bool __ci = reader.Options?.PropertyNameCaseInsensitive ?? true;
-        while (true)
-        {
-            long __snap = reader.BytesConsumed;
-            if (!reader.Read()) return reader.NeedsMoreData ? ReadStatus.NeedMoreData : ReadStatus.Success;
-            if (reader.TokenType != TokenType.PropertyName) break;
-            var propNameSpan = reader.GetStringRaw();
-            if (!reader.Read()) return reader.NeedsMoreData ? ReadStatus.NeedMoreData : ReadStatus.EndOfInput;
-            int __mi = -1;
-            switch (propNameSpan.Length)
-            {
-                case 1:
-                    if (propNameSpan.SequenceEqual("V"u8))
-                        __mi = 0;
-                    break;
-            }
-            if (__mi < 0 && __ci)
-            {
-                if (TextHelpers.Eq(propNameSpan, "V"u8))
-                    __mi = 0;
-            }
-            if (__mi == 0)
-            {
-                result.V ??= new();
-                if (reader.TokenType == TokenType.ObjectStart)
-                {
-                    while (reader.Read() && reader.TokenType == TokenType.PropertyName)
-                    {
-                        var __dictKey = System.Text.Encoding.UTF8.GetString(reader.GetStringRaw());
-                        reader.Read();
-                        if (reader.TokenType == TokenType.Null)
-                        result.V[__dictKey] = null;
-                        else
-                        {
-                            if (!reader.TryGetInt32(out var __elementValue))
-                            {
-                                reader.TryGetInt64(out var __lev);
-                                __elementValue = checked((int)__lev);
-                            }
-                            result.V[__dictKey] = __elementValue;
-                        }
-                    }
-                }
-            }
-            else if (reader.Options?.UnmappedMemberHandling == PicoJetson.JsonUnmappedMemberHandling.Disallow)
-                throw __PicoJsonCold.Err("Unexpected property '" + Encoding.UTF8.GetString(propNameSpan) + "' at offset ", reader.BytesConsumed);
-            else reader.TrySkip();
-            if (reader.NeedsMoreData) { reader.RewindTo(__snap); return ReadStatus.NeedMoreData; }
-        }
-        return ReadStatus.Success;
-    }
+internal static ReadStatus DeserializeStreaming(ref JsonReader reader, S13Json? partial, out S13Json? result)
+{
+result = partial ?? new S13Json();
+// ReadStart runs on the first invocation only.
+if (!reader.IsResumed)
+{
+if (!reader.Read()) return reader.NeedsMoreData ? ReadStatus.NeedMoreData : reader.TokenType != TokenType.None ? ReadStatus.Success : ReadStatus.EndOfInput;
+if (reader.TokenType == TokenType.Null) { result = null; return ReadStatus.Success; }
+if (reader.TokenType != TokenType.ObjectStart) throw __PicoJsonCold.Err("Expected a JSON object at offset ", reader.BytesConsumed, " but found " + reader.TokenType + ".");
+}
+bool __ci = reader.Options?.PropertyNameCaseInsensitive ?? true;
+while (true)
+{
+long __snap = reader.BytesConsumed;
+if (!reader.Read()) return reader.NeedsMoreData ? ReadStatus.NeedMoreData : ReadStatus.Success;
+if (reader.TokenType != TokenType.PropertyName) break;
+var propNameSpan = reader.GetStringRaw();
+if (!reader.Read()) return reader.NeedsMoreData ? ReadStatus.NeedMoreData : ReadStatus.EndOfInput;
+int __mi = -1;
+switch (propNameSpan.Length)
+{
+case 1:
+if (propNameSpan.SequenceEqual("V"u8))
+__mi = 0;
+break;
+}
+if (__mi < 0 && __ci)
+{
+if (TextHelpers.Eq(propNameSpan, "V"u8))
+__mi = 0;
+}
+if (__mi == 0)
+{
+result.V ??= new();
+if (reader.TokenType == TokenType.ObjectStart)
+{
+while (reader.Read() && reader.TokenType == TokenType.PropertyName)
+{
+var __dictKey = System.Text.Encoding.UTF8.GetString(reader.GetStringRaw());
+reader.Read();
+if (reader.TokenType == TokenType.Null)
+result.V[__dictKey] = null;
+else
+{
+if (!reader.TryGetInt32(out var __elementValue))
+{
+reader.TryGetInt64(out var __lev);
+__elementValue = checked((int)__lev);
+}
+result.V[__dictKey] = __elementValue;
+}
+}
+}
+}
+else if (reader.Options?.UnmappedMemberHandling == PicoJetson.JsonUnmappedMemberHandling.Disallow)
+throw __PicoJsonCold.Err("Unexpected property '" + Encoding.UTF8.GetString(propNameSpan) + "' at offset ", reader.BytesConsumed);
+else reader.TrySkip();
+if (reader.NeedsMoreData) { reader.RewindTo(__snap); return ReadStatus.NeedMoreData; }
+}
+return ReadStatus.Success;
+}
 }
 file static class __PicoJsonCold
 {
-    [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-    internal static System.FormatException Err(string prefix, long offset) =>
-        new System.FormatException(prefix + offset.ToString());
-
-    [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-    internal static System.FormatException Err(string prefix, long offset, string suffix) =>
-        new System.FormatException(prefix + offset.ToString() + suffix);
+[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+internal static System.FormatException Err(string prefix, long offset) =>
+new System.FormatException(prefix + offset.ToString());
+[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+internal static System.FormatException Err(string prefix, long offset, string suffix) =>
+new System.FormatException(prefix + offset.ToString() + suffix);
 }

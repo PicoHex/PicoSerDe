@@ -2,160 +2,155 @@
 #nullable enable
 using System; using System.Buffers; using System.Text; using System.Runtime.CompilerServices;
 using PicoSerDe.Core; using PicoYaml;
-
 namespace FormatCapabilities.Probe;
-
-
 file readonly struct S7Yaml_YS : ISerializer<S7Yaml>, global::PicoSerDe.Core.IOptionsSerializer<
 S7Yaml> {
-    public void Serialize(IBufferWriter<byte> w, S7Yaml v) => Serialize(w, v, null);
-    public void Serialize(IBufferWriter<byte> w, S7Yaml v, global::PicoSerDe.Core.SerOptions? options) {
-        var __opts = (global::PicoYaml.YamlOptions?)options;
-        var yw = new YamlWriter(w, indented: __opts?.Indented ?? false);
-        yw.WritePropertyName("V"u8);
-        yw.WriteStartSequence();
-        foreach (var __item in v.V ?? [])
-        {
-            yw.WriteSequenceItem(__item);
-        }
-        yw.WriteEndSequence();
-    } }
-file readonly struct S7Yaml_YD : IDeserializer<S7Yaml> {
-    public S7Yaml Deserialize(ReadOnlySpan<byte> d) {
-        var r = new YamlReader(d);
-        var o = new S7Yaml();
-        if (!r.Read()) return o;
-        while (true) {
-            if (r.TokenType != TokenType.PropertyName) {
-                if (!r.Read()) break;
-                continue;
-            }
-            var k = r.KeySpan;
-            if (TextHelpers.Eq(k, "V"u8)) {
-                var __tmpList = new System.Collections.Generic.List<int>(16);
-                bool __more;
-                __more = r.Read();
-                if (!__more)
-                {
-                    // The document ended at this key: there is no list to read.
-                }
-                else if (r.TokenType == TokenType.ArrayStart)
-                {
-                    // Indented block sequence: the wrapper ArrayStart was consumed.
-                    while ((__more = r.Read()) && r.TokenType == TokenType.String)
-                    {
-                        if (!r.TryGetInt32(out var __ev)) throw new System.FormatException($"Expected an integer at offset {r.BytesConsumed}");
-                        __tmpList.Add(__ev);
-                    }
-                    // Skip the wrapper ArrayEnd — but only when the loop really stopped on
-                    // it. `__more` then reports whether a member token is still available.
-                    if (__more && r.TokenType == TokenType.ArrayEnd) __more = r.Read();
-                }
-                else if (r.TokenType == TokenType.String)
-                {
-                    // No wrapper: a flat sequence follows the key (`- item` at the same
-                    // indentation). The probe token belongs to the list, so consume it here.
-                    while (__more && r.TokenType == TokenType.String)
-                    {
-                        if (!r.TryGetInt32(out var __ev)) throw new System.FormatException($"Expected an integer at offset {r.BytesConsumed}");
-                        __tmpList.Add(__ev);
-                        __more = r.Read();
-                    }
-                }
-                else
-                {
-                    // No wrapper and no sequence item: the list is empty and the probe token
-                    // is already the sibling property this member must not eat (C-21). It is
-                    // left in place, so `__more` stays true and the loop re-dispatches it.
-                }
-                o.V = new System.Collections.Generic.HashSet<int>(__tmpList);
-                if (!__more) break;
-            }
-            else {
-                // Unknown property — skip its value to avoid infinite loop
-                if (!r.Read()) break;
-            }
-        }
-        return o;
-    } }
-
-file static class S7Yaml_YamlStreaming {
-    internal static ReadStatus DeserializeStreaming(ref YamlReader r, S7Yaml? partial, out 
-S7Yaml? result) {
-        var o = partial ?? new S7Yaml();
-        result = o;
-        if (!r.IsResumed) {
-            r.Mark();
-            if (!r.Read()) return r.NeedsMoreData ? ReadStatus.NeedMoreData : ReadStatus.Success;
-        }
-        while (true) {
-            if (r.TokenType != TokenType.PropertyName) {
-                r.Mark();
-                if (!r.Read()) { result = o; return r.NeedsMoreData ? ReadStatus.NeedMoreData : ReadStatus.Success; }
-                continue;
-            }
-            var k = r.KeySpan;
-            if (TextHelpers.Eq(k, "V"u8)) {
-                var __tmpList = new System.Collections.Generic.List<int>(16);
-                bool __more;
-                __more = r.Read();
-                if (!__more)
-                {
-                    // The document ended at this key: there is no list to read.
-                }
-                else if (r.TokenType == TokenType.ArrayStart)
-                {
-                    // Indented block sequence: the wrapper ArrayStart was consumed.
-                    while ((__more = r.Read()) && r.TokenType == TokenType.String)
-                    {
-                        if (!r.TryGetInt32(out var __ev)) throw new System.FormatException($"Expected an integer at offset {r.BytesConsumed}");
-                        __tmpList.Add(__ev);
-                    }
-                    // Skip the wrapper ArrayEnd — but only when the loop really stopped on
-                    // it. `__more` then reports whether a member token is still available.
-                    if (__more && r.TokenType == TokenType.ArrayEnd) __more = r.Read();
-                }
-                else if (r.TokenType == TokenType.String)
-                {
-                    // No wrapper: a flat sequence follows the key (`- item` at the same
-                    // indentation). The probe token belongs to the list, so consume it here.
-                    while (__more && r.TokenType == TokenType.String)
-                    {
-                        if (!r.TryGetInt32(out var __ev)) throw new System.FormatException($"Expected an integer at offset {r.BytesConsumed}");
-                        __tmpList.Add(__ev);
-                        __more = r.Read();
-                    }
-                }
-                else
-                {
-                    // No wrapper and no sequence item: the list is empty and the probe token
-                    // is already the sibling property this member must not eat (C-21). It is
-                    // left in place, so `__more` stays true and the loop re-dispatches it.
-                }
-                o.V = new System.Collections.Generic.HashSet<int>(__tmpList);
-                if (!__more) break;
-                if (r.NeedsMoreData) {
-                    r.RewindToMark();
-                    return ReadStatus.NeedMoreData;
-                }
-            }
-            else {
-                r.Mark();
-                if (!r.Read()) { result = o; return r.NeedsMoreData ? ReadStatus.NeedMoreData : ReadStatus.Success; }
-            }
-        }
-        // Reached via a container read that hit the buffer end.
-#pragma warning disable CS0162 // generated: branch shape decides reachability
-        if (r.NeedsMoreData) {
-            r.RewindToMark();
-            return ReadStatus.NeedMoreData;
-        }
-#pragma warning restore CS0162
-        result = o;
-        return ReadStatus.Success;
-    }
+public void Serialize(IBufferWriter<byte> w, S7Yaml v) => Serialize(w, v, null);
+public void Serialize(IBufferWriter<byte> w, S7Yaml v, global::PicoSerDe.Core.SerOptions? options) {
+var __opts = (global::PicoYaml.YamlOptions?)options;
+var yw = new YamlWriter(w, indented: __opts?.Indented ?? false);
+yw.WritePropertyName("V"u8);
+yw.WriteStartSequence();
+foreach (var __item in v.V ?? [])
+{
+yw.WriteSequenceItem(__item);
 }
-
+yw.WriteEndSequence();
+} }
+file readonly struct S7Yaml_YD : IDeserializer<S7Yaml> {
+public S7Yaml Deserialize(ReadOnlySpan<byte> d) {
+var r = new YamlReader(d);
+var o = new S7Yaml();
+if (!r.Read()) return o;
+while (true) {
+if (r.TokenType != TokenType.PropertyName) {
+if (!r.Read()) break;
+continue;
+}
+var k = r.KeySpan;
+if (TextHelpers.Eq(k, "V"u8)) {
+var __tmpList = new System.Collections.Generic.List<int>(16);
+bool __more;
+__more = r.Read();
+if (!__more)
+{
+// The document ended at this key: there is no list to read.
+}
+else if (r.TokenType == TokenType.ArrayStart)
+{
+// Indented block sequence: the wrapper ArrayStart was consumed.
+while ((__more = r.Read()) && r.TokenType == TokenType.String)
+{
+if (!r.TryGetInt32(out var __ev)) throw new System.FormatException($"Expected an integer at offset {r.BytesConsumed}");
+__tmpList.Add(__ev);
+}
+// Skip the wrapper ArrayEnd — but only when the loop really stopped on
+// it. `__more` then reports whether a member token is still available.
+if (__more && r.TokenType == TokenType.ArrayEnd) __more = r.Read();
+}
+else if (r.TokenType == TokenType.String)
+{
+// No wrapper: a flat sequence follows the key (`- item` at the same
+// indentation). The probe token belongs to the list, so consume it here.
+while (__more && r.TokenType == TokenType.String)
+{
+if (!r.TryGetInt32(out var __ev)) throw new System.FormatException($"Expected an integer at offset {r.BytesConsumed}");
+__tmpList.Add(__ev);
+__more = r.Read();
+}
+}
+else
+{
+// No wrapper and no sequence item: the list is empty and the probe token
+// is already the sibling property this member must not eat (C-21). It is
+// left in place, so `__more` stays true and the loop re-dispatches it.
+}
+o.V = new System.Collections.Generic.HashSet<int>(__tmpList);
+if (!__more) break;
+}
+else {
+// Unknown property — skip its value to avoid infinite loop
+if (!r.Read()) break;
+}
+}
+return o;
+} }
+file static class S7Yaml_YamlStreaming {
+internal static ReadStatus DeserializeStreaming(ref YamlReader r, S7Yaml? partial, out
+S7Yaml? result) {
+var o = partial ?? new S7Yaml();
+result = o;
+if (!r.IsResumed) {
+r.Mark();
+if (!r.Read()) return r.NeedsMoreData ? ReadStatus.NeedMoreData : ReadStatus.Success;
+}
+while (true) {
+if (r.TokenType != TokenType.PropertyName) {
+r.Mark();
+if (!r.Read()) { result = o; return r.NeedsMoreData ? ReadStatus.NeedMoreData : ReadStatus.Success; }
+continue;
+}
+var k = r.KeySpan;
+if (TextHelpers.Eq(k, "V"u8)) {
+var __tmpList = new System.Collections.Generic.List<int>(16);
+bool __more;
+__more = r.Read();
+if (!__more)
+{
+// The document ended at this key: there is no list to read.
+}
+else if (r.TokenType == TokenType.ArrayStart)
+{
+// Indented block sequence: the wrapper ArrayStart was consumed.
+while ((__more = r.Read()) && r.TokenType == TokenType.String)
+{
+if (!r.TryGetInt32(out var __ev)) throw new System.FormatException($"Expected an integer at offset {r.BytesConsumed}");
+__tmpList.Add(__ev);
+}
+// Skip the wrapper ArrayEnd — but only when the loop really stopped on
+// it. `__more` then reports whether a member token is still available.
+if (__more && r.TokenType == TokenType.ArrayEnd) __more = r.Read();
+}
+else if (r.TokenType == TokenType.String)
+{
+// No wrapper: a flat sequence follows the key (`- item` at the same
+// indentation). The probe token belongs to the list, so consume it here.
+while (__more && r.TokenType == TokenType.String)
+{
+if (!r.TryGetInt32(out var __ev)) throw new System.FormatException($"Expected an integer at offset {r.BytesConsumed}");
+__tmpList.Add(__ev);
+__more = r.Read();
+}
+}
+else
+{
+// No wrapper and no sequence item: the list is empty and the probe token
+// is already the sibling property this member must not eat (C-21). It is
+// left in place, so `__more` stays true and the loop re-dispatches it.
+}
+o.V = new System.Collections.Generic.HashSet<int>(__tmpList);
+if (!__more) break;
+if (r.NeedsMoreData) {
+r.RewindToMark();
+return ReadStatus.NeedMoreData;
+}
+}
+else {
+r.Mark();
+if (!r.Read()) { result = o; return r.NeedsMoreData ? ReadStatus.NeedMoreData : ReadStatus.Success; }
+}
+}
+// Reached via a container read that hit the buffer end.
+#pragma warning disable CS0162 // generated: branch shape decides reachability
+if (r.NeedsMoreData) {
+r.RewindToMark();
+return ReadStatus.NeedMoreData;
+}
+#pragma warning restore CS0162
+result = o;
+return ReadStatus.Success;
+}
+}
 file static class S7Yaml_YR { [ModuleInitializer] internal static void R() { YamlSerializer.Register<S7Yaml>(new S7Yaml_YS(), new S7Yaml_YD());
 YamlSerializer.RegisterStreaming<S7Yaml>(S7Yaml_YamlStreaming.DeserializeStreaming);
-    } }
+} }

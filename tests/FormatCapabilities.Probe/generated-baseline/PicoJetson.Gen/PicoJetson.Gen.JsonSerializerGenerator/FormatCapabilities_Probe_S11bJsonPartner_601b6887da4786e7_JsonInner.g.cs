@@ -2,109 +2,105 @@
 #nullable enable
 using System; using System.Buffers; using System.Text;
 using PicoSerDe.Core; using PicoJetson;
-
 namespace __PicoSerDe_FormatCapabilities_Probe;
 using FormatCapabilities.Probe;
-
 internal static class FormatCapabilities_Probe_S11bJsonPartner_601b6887da4786e7JsonInner
 {
-    internal static void Serialize(ref JsonWriter jw, FormatCapabilities.Probe.S11bJsonPartner value)
-    {
-        jw.WriteStartObject();
-        if (jw.Options?.DefaultIgnoreCondition != PicoSerDe.Core.PicoIgnoreCondition.WhenWritingDefault
-            || value.N != default)
-        {
-        jw.WritePropertyName("N"u8);
-        jw.WriteNumber(value.N);
-        }
-        if (jw.Options?.DefaultIgnoreCondition == PicoSerDe.Core.PicoIgnoreCondition.WhenWritingNull
-            ? value.A != null
-            : jw.Options?.DefaultIgnoreCondition == PicoSerDe.Core.PicoIgnoreCondition.WhenWritingDefault
-            ? value.A != null
-            : true)
-        {
-        jw.WritePropertyName("A"u8);
-        if (value.A != null)
-        {
-            if (value.A == null) jw.WriteNull();
-            else if (global::PicoJetson.JsonSerializer.HasCustomSerializer<global::FormatCapabilities.Probe.S11bJson>())
-            {
-                global::PicoJetson.JsonSerializer.SerializeCustom<global::FormatCapabilities.Probe.S11bJson>(jw.Buffer, value.A, jw.Options);
-                jw.NotifyRawValueWritten();
-            }
-            else
-                __PicoSerDe_FormatCapabilities_Probe.FormatCapabilities_Probe_S11bJson_21a646aabfc47923JsonInner.Serialize(ref jw, value.A);
-        }
-        else
-            jw.WriteNull();
-        }
-        jw.WriteEndObject();
-    }
-
-    internal static FormatCapabilities.Probe.S11bJsonPartner Deserialize(ref JsonReader reader)
-    {
-        var obj = new FormatCapabilities.Probe.S11bJsonPartner();
-        if (!reader.IsResumed && reader.TokenType != TokenType.ObjectStart) throw __PicoJsonCold.Err("Expected a JSON object at offset ", reader.BytesConsumed, " but found " + reader.TokenType + ".");
-        bool __ci = reader.Options?.PropertyNameCaseInsensitive ?? true;
-        while (reader.Read() && reader.TokenType == TokenType.PropertyName)
-        {
-            var __n = reader.GetStringRaw();
-            if (!reader.Read() && reader.NeedsMoreData) break;
-            int __mi = -1;
-            switch (__n.Length)
-            {
-                case 1:
-                    switch (__n[0])
-                    {
-                        case (byte)'N':
-                            if (__n.SequenceEqual("N"u8))
-                                __mi = 0;
-                            break;
-                        case (byte)'A':
-                            if (__n.SequenceEqual("A"u8))
-                                __mi = 1;
-                            break;
-                    }
-                    break;
-            }
-            if (__mi < 0 && __ci)
-            {
-                if (TextHelpers.Eq(__n, "N"u8))
-                    __mi = 0;
-                else if (TextHelpers.Eq(__n, "A"u8))
-                    __mi = 1;
-            }
-            if (__mi == 0)
-            {
-                if (!reader.TryGetInt32(out var __intValue))
-                {
-                    if (!reader.TryGetInt64(out var __lv))
-                        throw __PicoJsonCold.Err("Expected an integer value for property \"N\" at offset ", reader.BytesConsumed);
-                    __intValue = checked((int)__lv);
-                }
-                obj.N = __intValue;
-            }
-            else if (__mi == 1)
-            {
-                if (reader.TokenType == TokenType.Null)
-                    obj.A = null;
-                else
-                    obj.A = __PicoSerDe_FormatCapabilities_Probe.FormatCapabilities_Probe_S11bJson_21a646aabfc47923JsonInner.Deserialize(ref reader);
-            }
-            else if (reader.Options?.UnmappedMemberHandling == PicoJetson.JsonUnmappedMemberHandling.Disallow)
-                throw __PicoJsonCold.Err("Unexpected property '" + Encoding.UTF8.GetString(__n) + "' at offset ", reader.BytesConsumed);
-            else reader.TrySkip();
-        }
-        return obj;
-    }
+internal static void Serialize(ref JsonWriter jw, FormatCapabilities.Probe.S11bJsonPartner value)
+{
+jw.WriteStartObject();
+if (jw.Options?.DefaultIgnoreCondition != PicoSerDe.Core.PicoIgnoreCondition.WhenWritingDefault
+|| value.N != default)
+{
+jw.WritePropertyName("N"u8);
+jw.WriteNumber(value.N);
+}
+if (jw.Options?.DefaultIgnoreCondition == PicoSerDe.Core.PicoIgnoreCondition.WhenWritingNull
+? value.A != null
+: jw.Options?.DefaultIgnoreCondition == PicoSerDe.Core.PicoIgnoreCondition.WhenWritingDefault
+? value.A != null
+: true)
+{
+jw.WritePropertyName("A"u8);
+if (value.A != null)
+{
+if (value.A == null) jw.WriteNull();
+else if (global::PicoJetson.JsonSerializer.HasCustomSerializer<global::FormatCapabilities.Probe.S11bJson>())
+{
+global::PicoJetson.JsonSerializer.SerializeCustom<global::FormatCapabilities.Probe.S11bJson>(jw.Buffer, value.A, jw.Options);
+jw.NotifyRawValueWritten();
+}
+else
+__PicoSerDe_FormatCapabilities_Probe.FormatCapabilities_Probe_S11bJson_21a646aabfc47923JsonInner.Serialize(ref jw, value.A);
+}
+else
+jw.WriteNull();
+}
+jw.WriteEndObject();
+}
+internal static FormatCapabilities.Probe.S11bJsonPartner Deserialize(ref JsonReader reader)
+{
+var obj = new FormatCapabilities.Probe.S11bJsonPartner();
+if (!reader.IsResumed && reader.TokenType != TokenType.ObjectStart) throw __PicoJsonCold.Err("Expected a JSON object at offset ", reader.BytesConsumed, " but found " + reader.TokenType + ".");
+bool __ci = reader.Options?.PropertyNameCaseInsensitive ?? true;
+while (reader.Read() && reader.TokenType == TokenType.PropertyName)
+{
+var __n = reader.GetStringRaw();
+if (!reader.Read() && reader.NeedsMoreData) break;
+int __mi = -1;
+switch (__n.Length)
+{
+case 1:
+switch (__n[0])
+{
+case (byte)'N':
+if (__n.SequenceEqual("N"u8))
+__mi = 0;
+break;
+case (byte)'A':
+if (__n.SequenceEqual("A"u8))
+__mi = 1;
+break;
+}
+break;
+}
+if (__mi < 0 && __ci)
+{
+if (TextHelpers.Eq(__n, "N"u8))
+__mi = 0;
+else if (TextHelpers.Eq(__n, "A"u8))
+__mi = 1;
+}
+if (__mi == 0)
+{
+if (!reader.TryGetInt32(out var __intValue))
+{
+if (!reader.TryGetInt64(out var __lv))
+throw __PicoJsonCold.Err("Expected an integer value for property \"N\" at offset ", reader.BytesConsumed);
+__intValue = checked((int)__lv);
+}
+obj.N = __intValue;
+}
+else if (__mi == 1)
+{
+if (reader.TokenType == TokenType.Null)
+obj.A = null;
+else
+obj.A = __PicoSerDe_FormatCapabilities_Probe.FormatCapabilities_Probe_S11bJson_21a646aabfc47923JsonInner.Deserialize(ref reader);
+}
+else if (reader.Options?.UnmappedMemberHandling == PicoJetson.JsonUnmappedMemberHandling.Disallow)
+throw __PicoJsonCold.Err("Unexpected property '" + Encoding.UTF8.GetString(__n) + "' at offset ", reader.BytesConsumed);
+else reader.TrySkip();
+}
+return obj;
+}
 }
 file static class __PicoJsonCold
 {
-    [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-    internal static System.FormatException Err(string prefix, long offset) =>
-        new System.FormatException(prefix + offset.ToString());
-
-    [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-    internal static System.FormatException Err(string prefix, long offset, string suffix) =>
-        new System.FormatException(prefix + offset.ToString() + suffix);
+[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+internal static System.FormatException Err(string prefix, long offset) =>
+new System.FormatException(prefix + offset.ToString());
+[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+internal static System.FormatException Err(string prefix, long offset, string suffix) =>
+new System.FormatException(prefix + offset.ToString() + suffix);
 }

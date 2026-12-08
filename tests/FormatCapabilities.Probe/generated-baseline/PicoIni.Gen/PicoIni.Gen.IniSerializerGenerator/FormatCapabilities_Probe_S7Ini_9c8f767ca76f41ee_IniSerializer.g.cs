@@ -3,92 +3,88 @@
 using System; using System.Buffers; using System.Text; using System.Runtime.CompilerServices;
 using PicoSerDe.Core; using PicoIni;
 using FormatCapabilities.Probe;
-
 file readonly struct S7IniIniSerializer : ISerializer<S7Ini>, global::PicoSerDe.Core.IOptionsSerializer<
 S7Ini> {
-    public void Serialize(IBufferWriter<byte> writer, S7Ini value) => Serialize(writer, value, null);
-    public void Serialize(IBufferWriter<byte> writer, S7Ini value, global::PicoSerDe.Core.SerOptions? options) {
-        var __opts = (global::PicoIni.IniOptions?)options;
-        var iw = new IniWriter(writer, indented: __opts?.Indented ?? false);
-        iw.WriteKeyValue("V"u8, string.Join(",", System.Linq.Enumerable.Select(value.V, __s => __s.ToString(System.Globalization.CultureInfo.InvariantCulture))));
-    } }
-
+public void Serialize(IBufferWriter<byte> writer, S7Ini value) => Serialize(writer, value, null);
+public void Serialize(IBufferWriter<byte> writer, S7Ini value, global::PicoSerDe.Core.SerOptions? options) {
+var __opts = (global::PicoIni.IniOptions?)options;
+var iw = new IniWriter(writer, indented: __opts?.Indented ?? false);
+iw.WriteKeyValue("V"u8, string.Join(",", System.Linq.Enumerable.Select(value.V, __s => __s.ToString(System.Globalization.CultureInfo.InvariantCulture))));
+} }
 file readonly struct S7IniIniDeserializer : IDeserializer<S7Ini> {
-    public S7Ini Deserialize(ReadOnlySpan<byte> data) {
-        var reader = new IniReader(data);
-        var obj = new S7Ini();
-        while (reader.Read()) {
-            if (reader.TokenType == TokenType.PropertyName) {
-                var __k = reader.GetStringRaw();
-                reader.ReadValue(); // fast path: consume pending value
-                if (TextHelpers.Eq(__k, "V"u8)) {
-                    var __tmpList_V = new System.Collections.Generic.List<int>(16);
-                    var __raw = Encoding.UTF8.GetString(reader.GetStringRaw());
-                    int __p = 0, __seg = 0;
-                    while (__p < __raw.Length) {
-                        if (__raw[__p] == '\\' && __p + 1 < __raw.Length) __p += 2;
-                        else if (__raw[__p] == ',') {
-                            var __rv = Encoding.UTF8.GetBytes(__raw.Substring(__seg, __p - __seg).Replace("\\\\", "\\").Replace("\\,", ",")).AsSpan();
-                            __tmpList_V.Add(int.Parse(__rv, System.Globalization.CultureInfo.InvariantCulture));
-                            __seg = ++__p;
-                        }
-                        else __p++;
-                    }
-                    if (__seg < __raw.Length) {
-                        var __rv = Encoding.UTF8.GetBytes(__raw.Substring(__seg).Replace("\\\\", "\\").Replace("\\,", ",")).AsSpan();
-                        __tmpList_V.Add(int.Parse(__rv, System.Globalization.CultureInfo.InvariantCulture));
-                    }
-                    obj.V = new System.Collections.Generic.HashSet<int>(__tmpList_V);
-                }
-            }
-        }
-        return obj;
-    } }
-
-file static class S7IniIniStreaming {
-    internal static ReadStatus DeserializeStreaming(ref IniReader reader, S7Ini? partial, out 
-S7Ini? result) {
-        var obj = partial ?? new S7Ini();
-        result = obj;
-        while (true) {
-            reader.Mark();
-            if (!reader.Read()) break;
-            if (reader.TokenType == TokenType.PropertyName) {
-                var __k = reader.GetStringRaw();
-                reader.ReadValue(); // fast path: consume pending value
-                if (TextHelpers.Eq(__k, "V"u8)) {
-                    var __tmpList_V = new System.Collections.Generic.List<int>(16);
-                    var __raw = Encoding.UTF8.GetString(reader.GetStringRaw());
-                    int __p = 0, __seg = 0;
-                    while (__p < __raw.Length) {
-                        if (__raw[__p] == '\\' && __p + 1 < __raw.Length) __p += 2;
-                        else if (__raw[__p] == ',') {
-                            var __rv = Encoding.UTF8.GetBytes(__raw.Substring(__seg, __p - __seg).Replace("\\\\", "\\").Replace("\\,", ",")).AsSpan();
-                            __tmpList_V.Add(int.Parse(__rv, System.Globalization.CultureInfo.InvariantCulture));
-                            __seg = ++__p;
-                        }
-                        else __p++;
-                    }
-                    if (__seg < __raw.Length) {
-                        var __rv = Encoding.UTF8.GetBytes(__raw.Substring(__seg).Replace("\\\\", "\\").Replace("\\,", ",")).AsSpan();
-                        __tmpList_V.Add(int.Parse(__rv, System.Globalization.CultureInfo.InvariantCulture));
-                    }
-                    obj.V = new System.Collections.Generic.HashSet<int>(__tmpList_V);
-                }
-            }
-        }
-        if (reader.NeedsMoreData) {
-            reader.RewindToMark();
-            return ReadStatus.NeedMoreData;
-        }
-        result = obj;
-        return ReadStatus.Success;
-    }
+public S7Ini Deserialize(ReadOnlySpan<byte> data) {
+var reader = new IniReader(data);
+var obj = new S7Ini();
+while (reader.Read()) {
+if (reader.TokenType == TokenType.PropertyName) {
+var __k = reader.GetStringRaw();
+reader.ReadValue(); // fast path: consume pending value
+if (TextHelpers.Eq(__k, "V"u8)) {
+var __tmpList_V = new System.Collections.Generic.List<int>(16);
+var __raw = Encoding.UTF8.GetString(reader.GetStringRaw());
+int __p = 0, __seg = 0;
+while (__p < __raw.Length) {
+if (__raw[__p] == '\\' && __p + 1 < __raw.Length) __p += 2;
+else if (__raw[__p] == ',') {
+var __rv = Encoding.UTF8.GetBytes(__raw.Substring(__seg, __p - __seg).Replace("\\\\", "\\").Replace("\\,", ",")).AsSpan();
+__tmpList_V.Add(int.Parse(__rv, System.Globalization.CultureInfo.InvariantCulture));
+__seg = ++__p;
 }
-
+else __p++;
+}
+if (__seg < __raw.Length) {
+var __rv = Encoding.UTF8.GetBytes(__raw.Substring(__seg).Replace("\\\\", "\\").Replace("\\,", ",")).AsSpan();
+__tmpList_V.Add(int.Parse(__rv, System.Globalization.CultureInfo.InvariantCulture));
+}
+obj.V = new System.Collections.Generic.HashSet<int>(__tmpList_V);
+}
+}
+}
+return obj;
+} }
+file static class S7IniIniStreaming {
+internal static ReadStatus DeserializeStreaming(ref IniReader reader, S7Ini? partial, out
+S7Ini? result) {
+var obj = partial ?? new S7Ini();
+result = obj;
+while (true) {
+reader.Mark();
+if (!reader.Read()) break;
+if (reader.TokenType == TokenType.PropertyName) {
+var __k = reader.GetStringRaw();
+reader.ReadValue(); // fast path: consume pending value
+if (TextHelpers.Eq(__k, "V"u8)) {
+var __tmpList_V = new System.Collections.Generic.List<int>(16);
+var __raw = Encoding.UTF8.GetString(reader.GetStringRaw());
+int __p = 0, __seg = 0;
+while (__p < __raw.Length) {
+if (__raw[__p] == '\\' && __p + 1 < __raw.Length) __p += 2;
+else if (__raw[__p] == ',') {
+var __rv = Encoding.UTF8.GetBytes(__raw.Substring(__seg, __p - __seg).Replace("\\\\", "\\").Replace("\\,", ",")).AsSpan();
+__tmpList_V.Add(int.Parse(__rv, System.Globalization.CultureInfo.InvariantCulture));
+__seg = ++__p;
+}
+else __p++;
+}
+if (__seg < __raw.Length) {
+var __rv = Encoding.UTF8.GetBytes(__raw.Substring(__seg).Replace("\\\\", "\\").Replace("\\,", ",")).AsSpan();
+__tmpList_V.Add(int.Parse(__rv, System.Globalization.CultureInfo.InvariantCulture));
+}
+obj.V = new System.Collections.Generic.HashSet<int>(__tmpList_V);
+}
+}
+}
+if (reader.NeedsMoreData) {
+reader.RewindToMark();
+return ReadStatus.NeedMoreData;
+}
+result = obj;
+return ReadStatus.Success;
+}
+}
 file static class S7Ini__Reg {
-    [ModuleInitializer]
-    internal static void Register() {
-        IniSerializer.Register<S7Ini>(new S7IniIniSerializer(), new S7IniIniDeserializer());
-        IniSerializer.RegisterStreaming<S7Ini>(S7IniIniStreaming.DeserializeStreaming);
-    } }
+[ModuleInitializer]
+internal static void Register() {
+IniSerializer.Register<S7Ini>(new S7IniIniSerializer(), new S7IniIniDeserializer());
+IniSerializer.RegisterStreaming<S7Ini>(S7IniIniStreaming.DeserializeStreaming);
+} }

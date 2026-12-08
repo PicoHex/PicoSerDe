@@ -420,7 +420,10 @@ public sealed class IniSerializerGenerator : IIncrementalGenerator
                 );
                 continue;
             }
-            spc.AddSource(hintName, SourceText.From(code, Encoding.UTF8));
+            spc.AddSource(
+                hintName,
+                SourceText.From(PicoSerDe.Gen.SourceCompaction.Compact(code), Encoding.UTF8)
+            );
         }
     }
 
