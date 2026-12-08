@@ -8,7 +8,7 @@ namespace PicoSerDe.Integration.Tests;
 
 /// <summary>
 /// The <b>regeneration gate</b> for the checked-in baseline of generated code
-/// (<c>tests/FormatCapabilities.Probe/generated-baseline/</c>: 96 <c>*.g.cs</c> files, one per emitted
+/// (<c>tests/FormatCapabilities.Probe/generated-baseline/</c>: 97 <c>*.g.cs</c> files, one per emitted
 /// serializer plus its inner helpers). It rebuilds that baseline's own project with the generators that
 /// are in the tree <b>right now</b> and compares the two <b>byte for byte</b>.
 /// <para>
@@ -29,7 +29,7 @@ namespace PicoSerDe.Integration.Tests;
 /// (14 shapes × 5 formats + 2 observation shapes, all <b>attribute-free</b> plain POCOs —
 /// <c>Models.cs:15-19</c>), today's generators emit exactly the bytes in the repository. It does
 /// <b>not</b> say anything about branches the corpus never enters: an attribute lookup that only fires
-/// for <c>[JsonKey("x")]</c>, an anonymous type, a polymorphic hierarchy — those are outside these 96
+/// for <c>[JsonKey("x")]</c>, an anonymous type, a polymorphic hierarchy — those are outside these 97
 /// files by construction (this is the lesson <c>AGENTS.md</c> §Evidence records for <c>60e090a</c>).
 /// A green run here is a gate, not a proof.
 /// </para>
@@ -75,12 +75,12 @@ public class GeneratedBaselineRegenerationGateTests
     const string BaselineRelativePath = "tests/FormatCapabilities.Probe/generated-baseline";
 
     /// <summary>
-    /// A floor on the baseline's file count <b>as it stands today</b> (96). Without it a moved, renamed or
+    /// A floor on the baseline's file count <b>as it stands today</b> (97). Without it a moved, renamed or
     /// emptied directory would make this gate compare two empty sets and pass — the classic way a byte gate
     /// turns itself off. Growing is fine (a new shape adds files: raise the floor); <b>shrinking</b> is the
     /// case the floor exists for, because it silently narrows what the gate can see.
     /// </summary>
-    const int MinimumBaselineFiles = 96;
+    const int MinimumBaselineFiles = 97;
 
     /// <summary>
     /// A nested build that has not finished in ten minutes is a hang, not a slow machine — and a test that
@@ -180,7 +180,7 @@ public class GeneratedBaselineRegenerationGateTests
     /// produce <b>at least one</b> problem, and that problem must <b>name the file</b>.
     /// <para>
     /// Both halves matter. A comparison that sees nothing is the failure this whole file exists for; a
-    /// comparison that says "1 file differs" without saying which sends the reader through 96 generated
+    /// comparison that says "1 file differs" without saying which sends the reader through 97 generated
     /// files by hand, which is how a gate gets treated as noise and switched off.
     /// </para>
     /// </summary>
@@ -262,7 +262,7 @@ public class GeneratedBaselineRegenerationGateTests
 
     /// <summary>
     /// The two arms that compare no bytes at all — a file the regeneration stopped emitting, and a file
-    /// only the regeneration has. The gate's real corpus is 96 files, so an arm that has gone silent loses
+    /// only the regeneration has. The gate's real corpus is 97 files, so an arm that has gone silent loses
     /// half of what the gate can see and still passes whenever the other arm is quiet.
     /// </summary>
     [Test]

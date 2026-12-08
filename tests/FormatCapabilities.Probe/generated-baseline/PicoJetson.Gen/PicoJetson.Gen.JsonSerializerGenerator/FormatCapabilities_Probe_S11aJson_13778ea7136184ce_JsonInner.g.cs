@@ -41,7 +41,7 @@ jw.WriteEndObject();
 internal static FormatCapabilities.Probe.S11aJson Deserialize(ref JsonReader reader)
 {
 var obj = new FormatCapabilities.Probe.S11aJson();
-if (!reader.IsResumed && reader.TokenType != TokenType.ObjectStart) throw __PicoJsonCold.Err("Expected a JSON object at offset ", reader.BytesConsumed, " but found " + reader.TokenType + ".");
+if (!reader.IsResumed && reader.TokenType != TokenType.ObjectStart) throw __PicoSerDe_ColdJson.Err("Expected a JSON object at offset ", reader.BytesConsumed, " but found " + reader.TokenType + ".");
 bool __ci = reader.Options?.PropertyNameCaseInsensitive ?? true;
 while (reader.Read() && reader.TokenType == TokenType.PropertyName)
 {
@@ -76,7 +76,7 @@ if (__mi == 0)
 if (!reader.TryGetInt32(out var __intValue))
 {
 if (!reader.TryGetInt64(out var __lv))
-throw __PicoJsonCold.Err("Expected an integer value for property \"Value\" at offset ", reader.BytesConsumed);
+throw __PicoSerDe_ColdJson.Err("Expected an integer value for property \"Value\" at offset ", reader.BytesConsumed);
 __intValue = checked((int)__lv);
 }
 obj.Value = __intValue;
@@ -89,18 +89,9 @@ else
 obj.Child = __PicoSerDe_FormatCapabilities_Probe.FormatCapabilities_Probe_S11aJson_13778ea7136184ceJsonInner.Deserialize(ref reader);
 }
 else if (reader.Options?.UnmappedMemberHandling == PicoJetson.JsonUnmappedMemberHandling.Disallow)
-throw __PicoJsonCold.Err("Unexpected property '" + Encoding.UTF8.GetString(__n) + "' at offset ", reader.BytesConsumed);
+throw __PicoSerDe_ColdJson.Err("Unexpected property '" + Encoding.UTF8.GetString(__n) + "' at offset ", reader.BytesConsumed);
 else reader.TrySkip();
 }
 return obj;
 }
-}
-file static class __PicoJsonCold
-{
-[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-internal static System.FormatException Err(string prefix, long offset) =>
-new System.FormatException(prefix + offset.ToString());
-[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-internal static System.FormatException Err(string prefix, long offset, string suffix) =>
-new System.FormatException(prefix + offset.ToString() + suffix);
 }
