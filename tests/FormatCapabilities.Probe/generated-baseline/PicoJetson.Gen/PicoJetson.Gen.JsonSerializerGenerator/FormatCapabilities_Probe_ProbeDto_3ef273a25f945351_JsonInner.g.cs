@@ -40,7 +40,7 @@ jw.WriteEndObject();
 internal static FormatCapabilities.Probe.ProbeDto Deserialize(ref JsonReader reader)
 {
 var obj = new FormatCapabilities.Probe.ProbeDto();
-if (!reader.IsResumed && reader.TokenType != TokenType.ObjectStart) throw __PicoJsonCold.Err("Expected a JSON object at offset ", reader.BytesConsumed, " but found " + reader.TokenType + ".");
+if (!reader.IsResumed && reader.TokenType != TokenType.ObjectStart) throw __PicoSerDe_ColdJson.Err("Expected a JSON object at offset ", reader.BytesConsumed, " but found " + reader.TokenType + ".");
 bool __ci = reader.Options?.PropertyNameCaseInsensitive ?? true;
 while (reader.Read() && reader.TokenType == TokenType.PropertyName)
 {
@@ -97,7 +97,7 @@ if (__mi == 0)
 {
 if (reader.TokenType != TokenType.String)
 {
-throw __PicoJsonCold.Err("Expected String value for property \"Name\" at offset ", reader.BytesConsumed);
+throw __PicoSerDe_ColdJson.Err("Expected String value for property \"Name\" at offset ", reader.BytesConsumed);
 }
 obj.Name = Encoding.UTF8.GetString(reader.GetStringRaw());
 }
@@ -106,7 +106,7 @@ else if (__mi == 1)
 if (!reader.TryGetInt32(out var __intValue))
 {
 if (!reader.TryGetInt64(out var __lv))
-throw __PicoJsonCold.Err("Expected an integer value for property \"N\" at offset ", reader.BytesConsumed);
+throw __PicoSerDe_ColdJson.Err("Expected an integer value for property \"N\" at offset ", reader.BytesConsumed);
 __intValue = checked((int)__lv);
 }
 obj.N = __intValue;
@@ -114,25 +114,25 @@ obj.N = __intValue;
 else if (__mi == 2)
 {
 if (!reader.TryGetFloat64(out var __doubleValue))
-throw __PicoJsonCold.Err("Expected a floating-point number value for property \"F\" at offset ", reader.BytesConsumed);
+throw __PicoSerDe_ColdJson.Err("Expected a floating-point number value for property \"F\" at offset ", reader.BytesConsumed);
 obj.F = __doubleValue;
 }
 else if (__mi == 3)
 {
 if (reader.TokenType is not (TokenType.String or TokenType.Int32 or TokenType.Int64 or TokenType.Float32 or TokenType.Float64))
 {
-throw __PicoJsonCold.Err("Expected a string or number value for property \"D\" at offset ", reader.BytesConsumed);
+throw __PicoSerDe_ColdJson.Err("Expected a string or number value for property \"D\" at offset ", reader.BytesConsumed);
 }
 var __rawBytes = reader.GetStringRaw();
 if (!decimal.TryParse(__rawBytes, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var __decimalValue))
-throw __PicoJsonCold.Err("Expected a decimal number value for property \"D\" at offset ", reader.BytesConsumed);
+throw __PicoSerDe_ColdJson.Err("Expected a decimal number value for property \"D\" at offset ", reader.BytesConsumed);
 obj.D = __decimalValue;
 }
 else if (__mi == 4)
 {
 if (reader.TokenType != TokenType.String)
 {
-throw __PicoJsonCold.Err("Expected String value for property \"When\" at offset ", reader.BytesConsumed);
+throw __PicoSerDe_ColdJson.Err("Expected String value for property \"When\" at offset ", reader.BytesConsumed);
 }
 var __rawBytes = reader.GetStringRaw();
 System.DateTime __dt_When;
@@ -150,22 +150,13 @@ __dtOk_When = System.DateTime.TryParse(__dtChars_When[..__dtLen_When], System.Gl
 else
 __dtOk_When = System.DateTime.TryParse(Encoding.UTF8.GetString(__rawBytes), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out __dt_When);
 if (!__dtOk_When)
-throw __PicoJsonCold.Err("Expected a DateTime value for property \"When\" at offset ", reader.BytesConsumed);
+throw __PicoSerDe_ColdJson.Err("Expected a DateTime value for property \"When\" at offset ", reader.BytesConsumed);
 obj.When = __dt_When;
 }
 else if (reader.Options?.UnmappedMemberHandling == PicoJetson.JsonUnmappedMemberHandling.Disallow)
-throw __PicoJsonCold.Err("Unexpected property '" + Encoding.UTF8.GetString(__n) + "' at offset ", reader.BytesConsumed);
+throw __PicoSerDe_ColdJson.Err("Unexpected property '" + Encoding.UTF8.GetString(__n) + "' at offset ", reader.BytesConsumed);
 else reader.TrySkip();
 }
 return obj;
 }
-}
-file static class __PicoJsonCold
-{
-[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-internal static System.FormatException Err(string prefix, long offset) =>
-new System.FormatException(prefix + offset.ToString());
-[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-internal static System.FormatException Err(string prefix, long offset, string suffix) =>
-new System.FormatException(prefix + offset.ToString() + suffix);
 }

@@ -62,7 +62,7 @@ public class GeneratedCodeSelfSufficiencyGuardTests
 
     /// <summary>
     /// A floor on the file count, so a moved or emptied directory cannot make every "no LINQ
-    /// anywhere" claim below true for the wrong reason. The baseline holds 96 files today.
+    /// anywhere" claim below true for the wrong reason. The baseline holds 97 files today.
     /// </summary>
     private const int MinimumBaselineFiles = 90;
 

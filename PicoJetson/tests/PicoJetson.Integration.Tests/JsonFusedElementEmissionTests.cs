@@ -95,7 +95,27 @@ public class JsonFusedElementEmissionTests
         await Assert.That(hits).IsEmpty();
     }
 
-    /// <summary>The concrete-reader advantage (spec §1.3, §3.4.3): every emitted file opens a <c>JsonReader</c>.</summary>
+    /// <summary>
+    /// The concrete-reader advantage (spec §1.3, §3.4.3): every emitted file that <b>reads or writes
+    /// JSON</b> opens a <c>JsonReader</c>.
+    /// <para>
+    /// <b>"That reads or writes JSON" is not a loophole; it is the premise of the claim.</b> The guard
+    /// was written when every generated JSON file was a serializer, so "every emitted file names
+    /// <c>JsonReader</c>" and "every serializer names <c>JsonReader</c>" were the same sentence. They
+    /// stopped being the same sentence in <c>perf/gen-cold</c>: the assembly now emits one
+    /// <c>PicoSerDeJson_ColdHelper.g.cs</c> — a static class with two one-line methods that builds a
+    /// <see cref="System.FormatException"/> from a prefix, a <c>long</c> offset and a suffix, touching
+    /// no reader and no writer by construction. It is not a serializer, so it cannot be evidence either
+    /// way, and asserting the reader's name inside it would be asserting that a message formatter does
+    /// JSON I/O.
+    /// </para>
+    /// <para>
+    /// The exclusion is therefore narrow and self-checking in two ways: it names the file (so a second
+    /// non-I/O helper cannot hide behind a pattern), and <see cref="TheOnlyNonIoGeneratedFile_IsTheColdHelper"/>
+    /// pins that this stays the ONLY one — every other file in the corpus must still name the concrete
+    /// reader.
+    /// </para>
+    /// </summary>
     [Test]
     public async Task JsonBaseline_UsesTheConcreteJsonReader()
     {
@@ -104,10 +124,59 @@ public class JsonFusedElementEmissionTests
 
         var withoutConcreteReader = files
             .Where(file => !File.ReadAllText(file).Contains("JsonReader"))
-            .Select(Path.GetFileName)
+            // `?? string.Empty` rather than a `!`: GetFileName is annotated `string?`, and suppressing
+            // the annotation would put the warning back the day one of these paths is null.
+            .Select(file => Path.GetFileName(file) ?? string.Empty)
+            .OrderBy(name => name, StringComparer.Ordinal)
             .ToArray();
-        await Assert.That(withoutConcreteReader).IsEmpty();
+
+        await Assert
+            .That(withoutConcreteReader)
+            .IsEquivalentTo(new[] { NonIoGeneratedFile })
+            .Because(
+                $"every generated JSON file must name the concrete reader except {NonIoGeneratedFile}, "
+                    + "which is a message helper and performs no I/O. Offenders found: "
+                    + $"{string.Join(", ", withoutConcreteReader)}"
+            );
     }
+
+    /// <summary>
+    /// The one generated file in the JSON corpus that is <b>not</b> a serializer, named once. Its
+    /// content is checked too: if it ever gains a reader/writer call, the exclusion above would be
+    /// hiding something and this test is where that shows.
+    /// </summary>
+    [Test]
+    public async Task TheOnlyNonIoGeneratedFile_IsTheColdHelper()
+    {
+        var files = BaselineFiles();
+        var helper = files.SingleOrDefault(file =>
+            Path.GetFileName(file) == NonIoGeneratedFile
+        );
+        await Assert
+            .That(helper)
+            .IsNotNull()
+            .Because(
+                $"{NonIoGeneratedFile} must be emitted into the JSON corpus — the assembly-wide cold-path "
+                    + "helper is one of the generator's outputs now, and the exclusion above names it"
+            );
+
+        var text = File.ReadAllText(helper!);
+
+        // It is the cold helper, not something else that happens to be IO-free.
+        await Assert.That(text).Contains("internal static class __PicoSerDe_ColdJson");
+        await Assert.That(text).Contains("MethodImplOptions.NoInlining");
+
+        // ...and it really performs no I/O: no reader, no writer, no buffer.
+        await Assert.That(text).DoesNotContain("JsonReader");
+        await Assert.That(text).DoesNotContain("JsonWriter");
+        await Assert.That(text).DoesNotContain("IBufferWriter");
+    }
+
+    /// <summary>
+    /// The JSON corpus file that is a helper rather than a serializer, so the one guard whose premise is
+    /// "this file does JSON I/O" can say which exception it means.
+    /// </summary>
+    private const string NonIoGeneratedFile = "PicoSerDeJson_ColdHelper.g.cs";
 
     /// <summary>
     /// <b>The E-3 emission, pinned as text.</b> Every <c>int</c> element is read by one fused call on the

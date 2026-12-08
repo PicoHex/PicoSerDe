@@ -87,10 +87,10 @@ try
 S15Json? result;
 var __status = S15JsonStreaming.DeserializeStreaming(ref reader, null, out result);
 if (__status == ReadStatus.EndOfInput)
-throw __PicoJsonCold.Err("Expected a JSON object at offset ", reader.BytesConsumed, " but found " + reader.TokenType + ".");
+throw __PicoSerDe_ColdJson.Err("Expected a JSON object at offset ", reader.BytesConsumed, " but found " + reader.TokenType + ".");
 if (__status == ReadStatus.NeedMoreData)
 throw new System.FormatException("Unexpected end of stream while parsing.");
-if (reader.Read()) throw __PicoJsonCold.Err("Unexpected data after the document at offset ", reader.BytesConsumed);
+if (reader.Read()) throw __PicoSerDe_ColdJson.Err("Unexpected data after the document at offset ", reader.BytesConsumed);
 return result!;
 }
 finally
@@ -120,7 +120,7 @@ if (!reader.IsResumed)
 {
 if (!reader.Read()) return reader.NeedsMoreData ? ReadStatus.NeedMoreData : reader.TokenType != TokenType.None ? ReadStatus.Success : ReadStatus.EndOfInput;
 if (reader.TokenType == TokenType.Null) { result = null; return ReadStatus.Success; }
-if (reader.TokenType != TokenType.ObjectStart) throw __PicoJsonCold.Err("Expected a JSON object at offset ", reader.BytesConsumed, " but found " + reader.TokenType + ".");
+if (reader.TokenType != TokenType.ObjectStart) throw __PicoSerDe_ColdJson.Err("Expected a JSON object at offset ", reader.BytesConsumed, " but found " + reader.TokenType + ".");
 }
 bool __ci = reader.Options?.PropertyNameCaseInsensitive ?? true;
 while (true)
@@ -186,25 +186,25 @@ __mi = 5;
 if (__mi == 0)
 {
 if (!reader.TryGetFloat64(out var __floatValue))
-throw __PicoJsonCold.Err("Expected a floating-point number value for property \"F\" at offset ", reader.BytesConsumed);
+throw __PicoSerDe_ColdJson.Err("Expected a floating-point number value for property \"F\" at offset ", reader.BytesConsumed);
 result.F = (float)__floatValue;
 }
 else if (__mi == 1)
 {
 if (reader.TokenType is not (TokenType.String or TokenType.Int32 or TokenType.Int64 or TokenType.Float32 or TokenType.Float64))
 {
-throw __PicoJsonCold.Err("Expected a string or number value for property \"D\" at offset ", reader.BytesConsumed);
+throw __PicoSerDe_ColdJson.Err("Expected a string or number value for property \"D\" at offset ", reader.BytesConsumed);
 }
 var __rawBytes = reader.GetStringRaw();
 if (!decimal.TryParse(__rawBytes, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var __decimalValue))
-throw __PicoJsonCold.Err("Expected a decimal number value for property \"D\" at offset ", reader.BytesConsumed);
+throw __PicoSerDe_ColdJson.Err("Expected a decimal number value for property \"D\" at offset ", reader.BytesConsumed);
 result.D = __decimalValue;
 }
 else if (__mi == 2)
 {
 if (reader.TokenType != TokenType.String)
 {
-throw __PicoJsonCold.Err("Expected String value for property \"When\" at offset ", reader.BytesConsumed);
+throw __PicoSerDe_ColdJson.Err("Expected String value for property \"When\" at offset ", reader.BytesConsumed);
 }
 var __rawBytes = reader.GetStringRaw();
 System.DateTime __dt_When;
@@ -222,30 +222,30 @@ __dtOk_When = System.DateTime.TryParse(__dtChars_When[..__dtLen_When], System.Gl
 else
 __dtOk_When = System.DateTime.TryParse(Encoding.UTF8.GetString(__rawBytes), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out __dt_When);
 if (!__dtOk_When)
-throw __PicoJsonCold.Err("Expected a DateTime value for property \"When\" at offset ", reader.BytesConsumed);
+throw __PicoSerDe_ColdJson.Err("Expected a DateTime value for property \"When\" at offset ", reader.BytesConsumed);
 result.When = __dt_When;
 }
 else if (__mi == 3)
 {
 if (reader.TokenType != TokenType.String)
 {
-throw __PicoJsonCold.Err("Expected String value for property \"Span\" at offset ", reader.BytesConsumed);
+throw __PicoSerDe_ColdJson.Err("Expected String value for property \"Span\" at offset ", reader.BytesConsumed);
 }
 var __rawBytes = reader.GetStringRaw();
 var __strValue = Encoding.UTF8.GetString(__rawBytes);
 if (!System.TimeSpan.TryParse(__strValue, out var __timeSpanValue))
-throw __PicoJsonCold.Err("Expected a TimeSpan value for property \"Span\" at offset ", reader.BytesConsumed);
+throw __PicoSerDe_ColdJson.Err("Expected a TimeSpan value for property \"Span\" at offset ", reader.BytesConsumed);
 result.Span = __timeSpanValue;
 }
 else if (__mi == 4)
 {
 if (reader.TokenType != TokenType.String)
 {
-throw __PicoJsonCold.Err("Expected String value for property \"Id\" at offset ", reader.BytesConsumed);
+throw __PicoSerDe_ColdJson.Err("Expected String value for property \"Id\" at offset ", reader.BytesConsumed);
 }
 var __rawBytes = reader.GetStringRaw();
 if (!System.Guid.TryParse(__rawBytes, out var __guidValue))
-throw __PicoJsonCold.Err("Expected a Guid value for property \"Id\" at offset ", reader.BytesConsumed);
+throw __PicoSerDe_ColdJson.Err("Expected a Guid value for property \"Id\" at offset ", reader.BytesConsumed);
 result.Id = __guidValue;
 }
 else if (__mi == 5)
@@ -256,7 +256,7 @@ else
 {
 if (reader.TokenType is not (TokenType.String or TokenType.Int32 or TokenType.Int64 or TokenType.Float32 or TokenType.Float64))
 {
-throw __PicoJsonCold.Err("Expected a string or number value for property \"Day\" at offset ", reader.BytesConsumed);
+throw __PicoSerDe_ColdJson.Err("Expected a string or number value for property \"Day\" at offset ", reader.BytesConsumed);
 }
 var __rawBytes = reader.GetStringRaw();
 global::System.DayOfWeek __enumValue = default;
@@ -283,24 +283,15 @@ else
 __enumOk_Day = System.Enum.TryParse<global::System.DayOfWeek>(Encoding.UTF8.GetString(__rawBytes), out __enumValue);
 }
 if (!__enumOk_Day)
-throw __PicoJsonCold.Err("Expected an enum value value for property \"Day\" at offset ", reader.BytesConsumed);
+throw __PicoSerDe_ColdJson.Err("Expected an enum value value for property \"Day\" at offset ", reader.BytesConsumed);
 result.Day = __enumValue;
 }
 }
 else if (reader.Options?.UnmappedMemberHandling == PicoJetson.JsonUnmappedMemberHandling.Disallow)
-throw __PicoJsonCold.Err("Unexpected property '" + Encoding.UTF8.GetString(propNameSpan) + "' at offset ", reader.BytesConsumed);
+throw __PicoSerDe_ColdJson.Err("Unexpected property '" + Encoding.UTF8.GetString(propNameSpan) + "' at offset ", reader.BytesConsumed);
 else reader.TrySkip();
 if (reader.NeedsMoreData) { reader.RewindTo(__snap); return ReadStatus.NeedMoreData; }
 }
 return ReadStatus.Success;
 }
-}
-file static class __PicoJsonCold
-{
-[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-internal static System.FormatException Err(string prefix, long offset) =>
-new System.FormatException(prefix + offset.ToString());
-[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-internal static System.FormatException Err(string prefix, long offset, string suffix) =>
-new System.FormatException(prefix + offset.ToString() + suffix);
 }

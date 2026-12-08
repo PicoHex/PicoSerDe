@@ -24,6 +24,15 @@ namespace PicoJetson.Tests;
 //                             `{reader.BytesConsumed}` interpolation in a deserializer body any more.
 //   * ColdThrowMessageTests — the frozen messages below are the pre-change text, byte for byte
 //                             (captured from the build before the helper existed).
+//
+// ── gen-cold: the helper is ONE type per assembly, not one per generated file ──
+//
+// It used to be `file static class __PicoJsonCold`, appended to every generated file that throws.
+// `file` is FILE-scoped, so those copies could never be shared: the probe corpus compiled 20
+// byte-identical copies of the same 14-line class. It is now `internal static class
+// __PicoSerDe_ColdJson`, emitted once per compilation (see
+// ColdHelperSharingTests, which is where "once" is measured — including over the committed
+// generated-baseline, the corpus that made the 20-copy cost visible in the first place).
 
 /// <summary>One member per throw shape: string, int32, int64, bool, double, DateTime, Guid, decimal,
 /// enum, collection element, dictionary value, plus the object-level and document-level messages.</summary>
@@ -50,9 +59,10 @@ public class ColdThrowShapeTests
         var files = RunGenerator(ColdShapeSource);
         var streaming = files.Single(f => f.Contains("DeserializeStreaming(ref JsonReader"));
 
-        // the helper is emitted once, marked NoInlining, and it is what builds the message
-        await Assert.That(streaming).Contains("MethodImplOptions.NoInlining");
-        await Assert.That(streaming).Contains("throw __PicoJsonCold.Err(");
+        // the streaming deserializer CALLS the helper. NoInlining is not asserted here: the helper is
+        // declared once per assembly now (its own file), so the attribute is checked on the
+        // declaration — ColdHelperIsNoInlining_OnBothOverloads — instead of on a caller.
+        await Assert.That(streaming).Contains("throw __PicoSerDe_ColdJson.Err(");
 
         // …and no deserializer body interpolates the reader's offset into a throw any more
         await Assert
@@ -70,23 +80,101 @@ public class ColdThrowShapeTests
     /// <summary>
     /// The helper must never be inlined back into the caller: inlining it would rebuild the very
     /// stack frame this change removes. NoInlining is asserted as text because the generated code is
-    /// the artifact under test.
+    /// the artifact under test, and it is asserted on <b>both</b> overloads — a NoInlining that
+    /// survived on one of them only would still let half the throw sites back into the caller's frame.
     /// </summary>
     [Test]
-    public async Task ColdHelperIsNoInlining()
+    public async Task ColdHelperIsNoInlining_OnBothOverloads()
     {
-        var files = RunGenerator(ColdShapeSource);
-        var withHelper = files.Single(f => f.Contains("__PicoJsonCold"));
-        var helperAt = withHelper.IndexOf(
-            "file static class __PicoJsonCold",
-            StringComparison.Ordinal
-        );
-        await Assert.That(helperAt).IsGreaterThan(0);
-        var helper = withHelper[helperAt..];
+        var helper = TheHelperDeclaration(RunGenerator(ColdShapeSource));
+
         await Assert.That(helper).Contains("MethodImplOptions.NoInlining");
         await Assert.That(helper).Contains("internal static System.FormatException Err(");
         // both overloads: with and without a constant suffix
         await Assert.That(helper).Contains("string suffix)");
+
+        // One attribute per overload, not one for the class:
+        await Assert
+            .That(Occurrences(helper, "MethodImplOptions.NoInlining"))
+            .IsEqualTo(2)
+            .Because(
+                "each of the two Err overloads needs its own [MethodImpl(NoInlining)] — an attribute "
+                    + "count of 1 would let the other overload be inlined back into the frame this "
+                    + $"helper exists to keep small. Declaration was:\n{helper}"
+            );
+    }
+
+    /// <summary>
+    /// The declaration must be <c>internal</c> and must <b>not</b> be <c>file</c>-scoped: a
+    /// <c>file</c> type is visible only inside its own file, which is the reason one copy per file was
+    /// unavoidable before. The two facts are asserted together because they are one decision —
+    /// dropping <c>file</c> without <c>internal</c> would make the helper <c>public</c> API of the
+    /// consumer's assembly.
+    /// </summary>
+    [Test]
+    public async Task ColdHelperIsAnInternalType_NotAFileScopedOne()
+    {
+        var files = RunGenerator(ColdShapeSource);
+        var helper = TheHelperDeclaration(files);
+
+        await Assert.That(helper).Contains("internal static class __PicoSerDe_ColdJson");
+        await Assert
+            .That(helper)
+            .DoesNotContain("file static class")
+            .Because(
+                "a `file` type cannot be referenced from another generated file, so sharing it across "
+                    + "the assembly's serializers is impossible while the modifier is there"
+            );
+        await Assert
+            .That(helper)
+            .DoesNotContain("public static class")
+            .Because(
+                "the helper must stay invisible outside the consumer's assembly — internal is the "
+                    + "narrowest modifier that still spans the generated files that call it"
+            );
+    }
+
+    /// <summary>
+    /// The messages themselves: the helper takes a prefix and (optionally) a constant suffix and
+    /// renders <c>prefix + offset.ToString() + suffix</c>. That concatenation IS the semantics of the
+    /// interpolation it replaced, so it is pinned here as text; the end-to-end text is pinned by
+    /// <see cref="ColdThrowMessageTests"/>.
+    /// </summary>
+    [Test]
+    public async Task ColdHelperRendersPrefixOffsetSuffix_InThatOrder()
+    {
+        var helper = TheHelperDeclaration(RunGenerator(ColdShapeSource));
+
+        await Assert
+            .That(helper)
+            .Contains("new System.FormatException(prefix + offset.ToString());");
+        await Assert
+            .That(helper)
+            .Contains("new System.FormatException(prefix + offset.ToString() + suffix);");
+    }
+
+    /// <summary>The declaration of the one shared helper, out of everything the generator emitted.</summary>
+    private static string TheHelperDeclaration(string[] files)
+    {
+        var declaring = files.Where(f => f.Contains("class __PicoSerDe_ColdJson", StringComparison.Ordinal)).ToArray();
+        if (declaring.Length != 1)
+            throw new InvalidOperationException(
+                $"expected exactly one generated file to declare __PicoSerDe_ColdJson, found {declaring.Length}"
+            );
+
+        var text = declaring[0];
+        var at = text.IndexOf("internal static class __PicoSerDe_ColdJson", StringComparison.Ordinal);
+        if (at < 0)
+            at = text.IndexOf("class __PicoSerDe_ColdJson", StringComparison.Ordinal);
+        return text[at..];
+    }
+
+    private static int Occurrences(string text, string needle)
+    {
+        var count = 0;
+        for (var at = text.IndexOf(needle, StringComparison.Ordinal); at >= 0; at = text.IndexOf(needle, at + needle.Length, StringComparison.Ordinal))
+            count++;
+        return count;
     }
 
     private static string[] RunGenerator(string source)
@@ -121,6 +209,308 @@ public class ColdThrowShapeTests
         public static class ColdShapeProbe
         {
             public static ColdShape? Run(byte[] data) => JsonSerializer.Deserialize<ColdShape>(data);
+        }
+        """;
+}
+
+// ── gen-cold: one helper per assembly, measured four ways ──
+//
+// The saving is the whole point of the change, and every way it could fail to be a saving (or to be
+// correct) has its own test below. The four are independent on purpose: "declared once" without
+// "still compiles" is a broken build, "still compiles" without "declared once" is zero saving, and
+// neither of them says anything about the committed baseline — the corpus where the 20 copies were
+// counted in the first place (and the only one whose sizes are quoted in any report).
+
+/// <summary>
+/// One shape that shares the helper across <b>two</b> generated files (a fan-out model whose nested
+/// member gets its own <c>_JsonInner.g.cs</c>) plus a second, unrelated top-level model.
+/// </summary>
+public class ColdHelperSharingTests
+{
+    /// <summary>
+    /// The headline: several models in one assembly still produce exactly <b>one</b> declaration, and
+    /// more than one file calls it — the second half is what stops this passing when the generator
+    /// emitted one helper and no call sites at all.
+    /// </summary>
+    [Test]
+    public async Task ManyModels_ProduceExactlyOneHelperDeclaration()
+    {
+        var files = RunGenerator(ManyModelsSource);
+
+        var declaring = files.Where(f => f.Contains("class __PicoSerDe_ColdJson", StringComparison.Ordinal)).ToArray();
+        var calling = files.Where(f => f.Contains("__PicoSerDe_ColdJson.Err(", StringComparison.Ordinal)).ToArray();
+
+        await Assert
+            .That(declaring.Length)
+            .IsEqualTo(1)
+            .Because(
+                $"{files.Length} generated files for 3 models must declare the helper once, not once per "
+                    + "file. Declaring files: "
+                    + (declaring.Length == 0 ? "<none>" : string.Join(", ", declaring.Select(Summarise)))
+            );
+
+        await Assert
+            .That(calling.Length)
+            .IsGreaterThan(1)
+            .Because(
+                "a single caller would make the 'one declaration' above uninteresting — the point is that "
+                    + "unrelated serializers SHARE one type. Callers found: "
+                    + $"{string.Join(", ", calling.Select(Summarise))}"
+            );
+    }
+
+    /// <summary>
+    /// Per file: a caller must never also be a declarer. This is the shape that regresses if somebody
+    /// re-adds the old "append the helper to the text when it is used" line next to the new shared
+    /// source — the declaration count would stay 1 only by luck of which file came first.
+    /// </summary>
+    [Test]
+    public async Task NoFileBothDeclaresAndCallsTheHelper_AsItsOwnCopy()
+    {
+        var files = RunGenerator(ManyModelsSource);
+
+        foreach (var text in files)
+        {
+            if (!text.Contains("class __PicoSerDe_ColdJson", StringComparison.Ordinal))
+                continue;
+
+            await Assert
+                .That(text)
+                .DoesNotContain("__PicoSerDe_ColdJson.Err(")
+                .Because(
+                    "the declaring file must be the helper's own source file, not a serializer that "
+                        + "carries a copy next to its call sites — that is the per-file duplication this "
+                        + $"change removes"
+                );
+        }
+    }
+
+    /// <summary>
+    /// The compile half. "One <c>internal</c> type, many files" is only useful if the compiler agrees:
+    /// the emitted trees are added to a compilation and it must come back with zero errors. Without
+    /// this, a helper emitted in the wrong namespace (or not at all) reads exactly like a saving.
+    /// </summary>
+    [Test]
+    public async Task TheSharedHelperCompiles_AcrossEveryGeneratedFileThatCallsIt()
+    {
+        var source = ManyModelsSource;
+        var parseOptions = new CSharpParseOptions(LanguageVersion.Latest);
+        var compilation = CSharpCompilation.Create(
+            "ColdHelperShareAsm",
+            [CSharpSyntaxTree.ParseText(source, parseOptions)],
+            RoslynProbe.PlatformReferences(
+                typeof(JsonSerializer).Assembly,
+                typeof(PicoSerDe.Core.SerializerExtensions).Assembly
+            ),
+            new CSharpCompilationOptions(
+                OutputKind.DynamicallyLinkedLibrary,
+                allowUnsafe: true,
+                nullableContextOptions: NullableContextOptions.Enable
+            )
+        );
+
+        var run = CSharpGeneratorDriver
+            .Create(new JsonSerializerGenerator())
+            .RunGenerators(compilation)
+            .GetRunResult();
+
+        var trees = run.Results
+            .SelectMany(r => r.GeneratedSources)
+            .Select(g => CSharpSyntaxTree.ParseText(g.SourceText.ToString(), parseOptions, g.HintName))
+            .ToArray();
+
+        await Assert.That(trees.Length).IsGreaterThan(1);
+
+        var errors = compilation
+            .AddSyntaxTrees(trees)
+            .GetDiagnostics()
+            .Where(d => d.Severity == DiagnosticSeverity.Error)
+            .Select(d => d.ToString())
+            .ToArray();
+
+        await Assert
+            .That(errors)
+            .IsEmpty()
+            .Because(
+                "generated code that does not compile is not a saving: "
+                    + string.Join(" | ", errors.Take(5))
+            );
+    }
+
+    /// <summary>
+    /// The committed corpus: <c>tests/FormatCapabilities.Probe/generated-baseline/PicoJetson.Gen</c>,
+    /// 20 JSON files, 103 throw sites. It carried 20 identical copies of the helper before this
+    /// change (that is where the 12 KB was measured), so it must carry exactly one now — and still
+    /// carry every call site, which is what makes the count meaningful.
+    /// </summary>
+    [Test]
+    public async Task TheCommittedBaseline_DeclaresTheHelperOnce_AndStillCallsItEverywhere()
+    {
+        var directory = Path.Combine(
+            TestRepoRoot(),
+            "tests",
+            "FormatCapabilities.Probe",
+            "generated-baseline",
+            "PicoJetson.Gen"
+        );
+        var files = Directory
+            .GetFiles(directory, "*.g.cs", SearchOption.AllDirectories)
+            .OrderBy(p => p, StringComparer.Ordinal)
+            .ToArray();
+
+        await Assert.That(files.Length).IsGreaterThanOrEqualTo(20);
+
+        var declaring = files.Count(f => File.ReadAllText(f).Contains("class __PicoSerDe_ColdJson", StringComparison.Ordinal));
+        var callingFiles = files.Count(f => File.ReadAllText(f).Contains("__PicoSerDe_ColdJson.Err(", StringComparison.Ordinal));
+
+        await Assert
+            .That(declaring)
+            .IsEqualTo(1)
+            .Because(
+                $"the baseline's {files.Length} JSON files are one assembly, so one of them declares the "
+                    + $"helper and the rest call it; {declaring} declare it. (Before this change every one "
+                    + "of the 20 declared its own `file` copy — refresh generated-baseline/ if this is red.)"
+            );
+
+        await Assert
+            .That(callingFiles)
+            .IsEqualTo(20)
+            .Because(
+                "every JSON file in the corpus throws and must still call the shared helper — if the "
+                    + "call sites disappeared, 'one declaration' would be one declaration of nothing"
+            );
+    }
+
+    /// <summary>
+    /// The other direction of "one per assembly": an assembly with <b>no</b> throw site gets <b>no</b>
+    /// helper at all. Before this change the helper was appended only to files that called it, so a
+    /// serializer without a throw carried nothing; a single unconditional assembly-wide declaration
+    /// would quietly start emitting a dead internal class into every compilation that uses JSON.
+    /// <para>
+    /// A serializer-only model ("a model with no deserializer") is not the way to build that case —
+    /// <c>EmitDeserializer</c> always emits throw sites. The case that reaches it is a
+    /// <b>value-type-only</b> compilation whose emission still produces files, plus the trivial proof
+    /// that the count is driven by the text: the same compilation must have generated sources and no
+    /// <c>.Err(</c> call anywhere.
+    /// </para>
+    /// </summary>
+    [Test]
+    public async Task AnAssemblyWithNoThrowSite_GetsNoHelperFile()
+    {
+        // A ref struct model: EmitSerializer + EmitRefStructRegistration only, no deserializer — and
+        // therefore no throw site.
+        const string source = """
+            using PicoJetson;
+
+            public ref struct SpanPair
+            {
+                public int Left { get; set; }
+                public int Right { get; set; }
+            }
+
+            public static class SpanPairProbe
+            {
+                public static byte[] Run(SpanPair value) => JsonSerializer.Serialize(value);
+            }
+            """;
+
+        var files = RunGenerator(source);
+
+        // Non-vacuous: the compilation must have emitted something, or "no helper" is a tautology.
+        await Assert.That(files.Length).IsGreaterThan(0);
+
+        var calls = files.Count(f => f.Contains("__PicoSerDe_ColdJson.Err(", StringComparison.Ordinal));
+        var declares = files.Count(f => f.Contains("class __PicoSerDe_ColdJson", StringComparison.Ordinal));
+
+        await Assert
+            .That(calls)
+            .IsEqualTo(0)
+            .Because(
+                "this fixture is chosen BECAUSE it has no throw site — if it grew one, the assertion below "
+                    + "would stop being about the no-throw case. Emitted files: "
+                    + $"{string.Join(", ", files.Select(Summarise))}"
+            );
+
+        await Assert
+            .That(declares)
+            .IsEqualTo(0)
+            .Because(
+                "no call site means no helper file: an unconditional assembly-wide declaration would put a "
+                    + "dead internal class into every JSON compilation, which is a regression in bytes for "
+                    + "every consumer that never throws (the old per-file emitter only appended where used)"
+            );
+    }
+
+    /// <summary>First line of a generated file, so a failure names the file instead of pasting it.</summary>
+    private static string Summarise(string file)
+    {
+        var name = file.Split('\n')[0].Trim();
+        return name.Length <= 60 ? $"`{name}`" : $"`{name[..60]}`…";
+    }
+
+    /// <summary>The directory that holds <c>PicoSerDe.slnx</c>, found the way <c>TestRepo.Root()</c> does.</summary>
+    private static string TestRepoRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "PicoSerDe.slnx")))
+            dir = dir.Parent;
+
+        return dir?.FullName
+            ?? throw new InvalidOperationException("repo root (PicoSerDe.slnx) not found");
+    }
+
+    private static string[] RunGenerator(string source)
+    {
+        var compilation = CSharpCompilation.Create(
+            "ColdHelperShareAsm",
+            [CSharpSyntaxTree.ParseText(source, new CSharpParseOptions(LanguageVersion.Latest))],
+            RoslynProbe.PlatformReferences(
+                typeof(JsonSerializer).Assembly,
+                typeof(PicoSerDe.Core.SerializerExtensions).Assembly
+            ),
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, allowUnsafe: true)
+        );
+
+        var driver = CSharpGeneratorDriver.Create(new JsonSerializerGenerator());
+        return driver
+            .RunGenerators(compilation)
+            .GetRunResult()
+            .Results.SelectMany(r => r.GeneratedSources)
+            .Select(s => s.SourceText.ToString())
+            .ToArray();
+    }
+
+    /// <summary>
+    /// Three models in one assembly: <c>FanOut</c> carries a nested <c>Position</c> (own inner helper,
+    /// so the helper must span two files) and each model throws from its own deserializer.
+    /// </summary>
+    private const string ManyModelsSource = """
+        using System.Collections.Generic;
+        using PicoJetson;
+
+        public class Position
+        {
+            public double X { get; set; }
+            public double Y { get; set; }
+        }
+
+        public class FanOut
+        {
+            public string Name { get; set; } = "";
+            public Position Origin { get; set; } = new();
+            public List<Position> Trail { get; set; } = new();
+        }
+
+        public class Second
+        {
+            public int Count { get; set; }
+            public Dictionary<string, string> Map { get; set; } = new();
+        }
+
+        public static class ColdHelperProbe
+        {
+            public static FanOut? A(byte[] d) => JsonSerializer.Deserialize<FanOut>(d);
+            public static Second? B(byte[] d) => JsonSerializer.Deserialize<Second>(d);
         }
         """;
 }

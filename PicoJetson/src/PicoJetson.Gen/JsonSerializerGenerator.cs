@@ -311,6 +311,12 @@ public sealed class JsonSerializerGenerator : IIncrementalGenerator
     {
         var hintNames = new HashSet<string>();
 
+        // Does any file this callback emits call the assembly-wide cold helper? A LOCAL, not a field:
+        // an incremental generator instance is reused across compilations, so state carried on the
+        // instance (or worse, statically — VBCSCompiler compiles projects in parallel) would leak
+        // "needed" into the next run. A local dies with the callback by construction.
+        var coldHelperUsed = false;
+
         // Collect all unique nested object types (M×N dedup: emit once, reference from parents)
         var nestedTypes = new Dictionary<string, ImmutableArray<PropertyInfo>>();
         // Collect nested types (silently skip malformed/empty TypeInfos —
@@ -395,17 +401,15 @@ public sealed class JsonSerializerGenerator : IIncrementalGenerator
             var polyTarget = validTypes.FirstOrDefault(t =>
                 t.FullyQualifiedName == fullName && !t.DerivedTypes.IsDefaultOrEmpty
             );
-            spc.AddSource(
-                hintName,
-                SourceText.From(
-                    PicoSerDe.Gen.SourceCompaction.Compact(
-                        polyTarget.FullyQualifiedName is not null
-                            ? GeneratePolyInnerHelper(cleanName, safeName, polyTarget)
-                            : GenerateInnerHelper(cleanName, safeName, props)
-                    ),
-                    Encoding.UTF8
-                )
-            );
+            var innerSource =
+                polyTarget.FullyQualifiedName is not null
+                    ? GeneratePolyInnerHelper(cleanName, safeName, polyTarget)
+                    : GenerateInnerHelper(cleanName, safeName, props);
+            // The helper is declared once per assembly, so "does this file call it" has to be asked of
+            // the text that is actually about to be added — one line away, not of a per-emitter flag
+            // that could drift from it.
+            coldHelperUsed |= innerSource.Contains(ColdHelperCall, StringComparison.Ordinal);
+            spc.AddSource(hintName, SourceText.From(PicoSerDe.Gen.SourceCompaction.Compact(innerSource), Encoding.UTF8));
         }
 
         // Emit a shared helper for Dictionary<string, object?> ("any"-valued dicts)
@@ -434,13 +438,11 @@ public sealed class JsonSerializerGenerator : IIncrementalGenerator
         {
             var helperHint = "__PicoAnyDictHelper.g.cs";
             if (hintNames.Add(helperHint))
-                spc.AddSource(
-                    helperHint,
-                    SourceText.From(
-                        PicoSerDe.Gen.SourceCompaction.Compact(GenerateAnyDictHelper()),
-                        Encoding.UTF8
-                    )
-                );
+            {
+                var anyDictSource = GenerateAnyDictHelper();
+                coldHelperUsed |= anyDictSource.Contains(ColdHelperCall, StringComparison.Ordinal);
+                spc.AddSource(helperHint, SourceText.From(PicoSerDe.Gen.SourceCompaction.Compact(anyDictSource), Encoding.UTF8));
+            }
         }
 
         // Generate inner helpers for nested Dictionary types
@@ -452,15 +454,11 @@ public sealed class JsonSerializerGenerator : IIncrementalGenerator
             var safeName = PicoSerDe.Gen.GenInfrastructure.UniqueName(cleanName);
             var hintName = $"{safeName}_JsonDictInner.g.cs";
             if (hintNames.Add(hintName))
-                spc.AddSource(
-                    hintName,
-                    SourceText.From(
-                        PicoSerDe.Gen.SourceCompaction.Compact(
-                            GenerateDictInnerHelper(cleanName, safeName, dictProp)
-                        ),
-                        Encoding.UTF8
-                    )
-                );
+            {
+                var dictInnerSource = GenerateDictInnerHelper(cleanName, safeName, dictProp);
+                coldHelperUsed |= dictInnerSource.Contains(ColdHelperCall, StringComparison.Ordinal);
+                spc.AddSource(hintName, SourceText.From(PicoSerDe.Gen.SourceCompaction.Compact(dictInnerSource), Encoding.UTF8));
+            }
         }
 
         // Generate main type files — merge duplicate FQNs, preferring poly entries
@@ -517,11 +515,28 @@ public sealed class JsonSerializerGenerator : IIncrementalGenerator
                 );
                 continue;
             }
-            spc.AddSource(
-                mainHintName,
-                SourceText.From(PicoSerDe.Gen.SourceCompaction.Compact(source), Encoding.UTF8)
-            );
+            coldHelperUsed |= source.Contains(ColdHelperCall, StringComparison.Ordinal);
+            spc.AddSource(mainHintName, SourceText.From(PicoSerDe.Gen.SourceCompaction.Compact(source), Encoding.UTF8));
         }
+
+        // ── the cold-path helper: exactly ONE file per assembly, and only when it is called ──
+        //
+        // LAST, on purpose: `coldHelperUsed` is accumulated by the emission sites above, so this is
+        // the first point in the callback where "does anything in this compilation throw" is known.
+        //
+        // THE FIX FOR 20 IDENTICAL COPIES. While the helper was `file`-scoped it could only be
+        // declared once per FILE, so every generated file that threw carried its own byte-identical
+        // copy — 20 of them in the probe corpus, ~12 KB, for one 14-line class. `internal` makes the
+        // type shareable, and a shareable type must be declared exactly once (two `internal`
+        // declarations of one name in an assembly is CS0101), so the declaration moved here.
+        //
+        // Added via the same `hintNames` bookkeeping as every other source above, which is what keeps
+        // "never call AddSource twice with one hintName" true for this file too.
+        if (coldHelperUsed && hintNames.Add(ColdHelperHintName))
+            spc.AddSource(
+                ColdHelperHintName,
+                SourceText.From(PicoSerDe.Gen.SourceCompaction.Compact(GenerateColdHelper()), Encoding.UTF8)
+            );
     }
 
     /// <summary>
@@ -688,7 +703,7 @@ public sealed class JsonSerializerGenerator : IIncrementalGenerator
             sb.AppendLine(";");
         }
         sb.AppendLine(
-            "        if (!reader.IsResumed && reader.TokenType != TokenType.ObjectStart) throw __PicoJsonCold.Err(\"Expected a JSON object at offset \", reader.BytesConsumed, \" but found \" + reader.TokenType + \".\");"
+            "        if (!reader.IsResumed && reader.TokenType != TokenType.ObjectStart) throw __PicoSerDe_ColdJson.Err(\"Expected a JSON object at offset \", reader.BytesConsumed, \" but found \" + reader.TokenType + \".\");"
         );
         foreach (var rp in props.Where(p => p.IsRequired))
         {
@@ -730,7 +745,7 @@ public sealed class JsonSerializerGenerator : IIncrementalGenerator
                 "            else if (reader.Options?.UnmappedMemberHandling == PicoJetson.JsonUnmappedMemberHandling.Disallow)"
             );
             sb.AppendLine(
-                "                throw __PicoJsonCold.Err(\"Unexpected property '\" + Encoding.UTF8.GetString(__n) + \"' at offset \", reader.BytesConsumed);"
+                "                throw __PicoSerDe_ColdJson.Err(\"Unexpected property '\" + Encoding.UTF8.GetString(__n) + \"' at offset \", reader.BytesConsumed);"
             );
             sb.AppendLine("            else reader.TrySkip();");
         }
@@ -1489,9 +1504,43 @@ public sealed class JsonSerializerGenerator : IIncrementalGenerator
     private const string CiLocal =
         "bool __ci = reader.Options?.PropertyNameCaseInsensitive ?? true;";
 
-    /// <summary>Name of the generated file-local cold-path helper. Double-underscored so it can
-    /// never collide with a user type, and <c>file</c>-scoped so it can never leak out of the file.</summary>
-    private const string ColdHelperClass = "__PicoJsonCold";
+    /// <summary>
+    /// Name of the generated cold-path helper. Emitted ONCE per assembly, so it is
+    /// <c>internal</c> rather than <c>file</c>-scoped — a <c>file</c> type is visible only inside its
+    /// own file, which is exactly why every generated file used to carry its own byte-identical copy
+    /// (the probe corpus compiled 20 of them, ~600 bytes each).
+    /// <para>
+    /// <b>Why this name.</b> The prefix is not decoration: the previous <c>file</c> modifier meant a
+    /// user type called <c>__PicoJsonCold</c> could never collide with ours, and an <c>internal</c>
+    /// type shares a namespace with the user's own code inside the assembly. So the name carries this
+    /// product's prefix — the same <c>__PicoSerDe_</c> that <c>GenInfrastructure.AssemblyPrefix</c>
+    /// already gives every JSON helper namespace — which makes the collision the double-underscore
+    /// convention was guarding against practically unnameable instead of merely unlikely.
+    /// <c>ColdJson</c> says what it is and which format owns it, next to the neighbouring
+    /// <c>__PicoAnyDictHelper</c>.
+    /// </para>
+    /// <para>
+    /// It is deliberately <b>not</b> assembly-hashed the way <c>AssemblyPrefix</c> is: that prefix
+    /// exists to stop CS0436 when two assemblies' generated types meet inside a third, and nothing
+    /// outside this assembly can name an <c>internal</c> type. One stable name also keeps
+    /// <c>generated-baseline/</c> readable in a diff.
+    /// </para>
+    /// </summary>
+    private const string ColdHelperClass = "__PicoSerDe_ColdJson";
+
+    /// <summary>
+    /// The hintName of the one file that declares <see cref="ColdHelperClass"/> for the whole
+    /// assembly. Not per type and not per model shape: the helper has no type parameters, no state and
+    /// no format-specific text, so there is nothing an assembly could need a second copy of.
+    /// </summary>
+    private const string ColdHelperHintName = "PicoSerDeJson_ColdHelper.g.cs";
+
+    /// <summary>
+    /// What a call site looks like in emitted text. Used to decide whether the assembly needs the
+    /// helper file at all, so it must match what <see cref="HoistColdThrows"/> writes — including the
+    /// open parenthesis, which keeps a mention of the type name in a comment from counting as a call.
+    /// </summary>
+    private const string ColdHelperCall = ColdHelperClass + ".Err(";
 
     /// <summary>
     /// One inline throw site: <c>throw new System.FormatException($"&lt;prefix&gt;{reader.BytesConsumed}&lt;suffix&gt;")</c>
@@ -1511,7 +1560,7 @@ public sealed class JsonSerializerGenerator : IIncrementalGenerator
     /// one <c>[MethodImpl(NoInlining)]</c> helper:
     /// <para>
     /// <c>throw new FormatException($"…{reader.BytesConsumed}…")</c> becomes
-    /// <c>throw __PicoJsonCold.Err("…", reader.BytesConsumed, "…")</c>.
+    /// <c>throw __PicoSerDe_ColdJson.Err("…", reader.BytesConsumed, "…")</c>.
     /// </para>
     /// <para>
     /// <b>Why:</b> an interpolated string puts its <c>DefaultInterpolatedStringHandler</c> (and the
@@ -1523,7 +1572,10 @@ public sealed class JsonSerializerGenerator : IIncrementalGenerator
     /// the same <c>long.ToString()</c> the interpolation used.
     /// </para>
     /// <para>
-    /// The helper class is appended once per file, and only when something in that file calls it.
+    /// The helper class itself is emitted <b>once per compilation</b> (see
+    /// <see cref="GenerateColdHelper"/>), not once per file: every call site below references one
+    /// assembly-wide type. This method therefore REWRITES call sites only — it appends nothing, which
+    /// is what makes a file's length independent of whether another file already declares the helper.
     /// </para>
     /// </summary>
     private static string HoistColdThrows(string text)
@@ -1539,13 +1591,7 @@ public sealed class JsonSerializerGenerator : IIncrementalGenerator
                     : $"throw {ColdHelperClass}.Err(\"{prefix}\", reader.BytesConsumed, \"{suffix}\");";
             }
         );
-        if (!rewritten.Contains(ColdHelperClass + ".Err(", StringComparison.Ordinal))
-            return rewritten;
-
-        var sb = new StringBuilder(rewritten.Length + 512);
-        sb.Append(rewritten);
-        EmitColdHelper(sb);
-        return sb.ToString();
+        return rewritten;
     }
 
     /// <summary>
@@ -1557,16 +1603,33 @@ public sealed class JsonSerializerGenerator : IIncrementalGenerator
         text.Replace("{{", "{").Replace("}}", "}");
 
     /// <summary>
-    /// The cold helper emitted into every generated file that throws. Both overloads are
-    /// <c>NoInlining</c>: inlining them would rebuild the stack frame this change removes.
-    /// <c>offset.ToString()</c> is culture-identical to the interpolation it replaces (both go through
-    /// <c>long.ToString(null, CurrentCulture)</c>).
+    /// The cold helper, as a generated source file of its own — ONE per assembly, added by
+    /// <see cref="GenerateAll"/> <b>after</b> every serializer, and only when one of them calls it.
+    /// <para>
+    /// <b>Why a file of its own and not a <c>file</c>-scoped class appended per serializer.</b> A
+    /// <c>file</c> type is visible only inside its own file, so one copy per generated file was the
+    /// only option while that modifier was there — and every copy was byte-identical (the probe corpus
+    /// compiled 20 of them, ~12 KB, for one 14-line class). Dropping <c>file</c> for <c>internal</c>
+    /// makes the type shareable across the assembly, which means it must be declared exactly once:
+    /// two <c>internal</c> declarations of the same name in one assembly is CS0101.
+    /// </para>
+    /// <para>
+    /// <b>Both overloads stay <c>NoInlining</c></b>, and that is not a detail: the whole point of the
+    /// helper is that the message is built in ITS frame rather than the document-sized deserializer's,
+    /// and an inlined helper would put the frame back. <c>offset.ToString()</c> is culture-identical to
+    /// the interpolation it replaces (both go through <c>long.ToString(null, CurrentCulture)</c>), so
+    /// the message text is unchanged character for character — pinned end-to-end by
+    /// <c>ColdThrowMessageTests</c>.
+    /// </para>
     /// </summary>
-    private static void EmitColdHelper(StringBuilder sb)
+    private static string GenerateColdHelper()
     {
-        sb.Append("file static class ");
-        sb.Append(ColdHelperClass);
+        var sb = new StringBuilder(640);
+        sb.AppendLine("// <auto-generated/>");
+        sb.AppendLine("#nullable enable");
         sb.AppendLine();
+        sb.Append("internal static class ");
+        sb.AppendLine(ColdHelperClass);
         sb.AppendLine("{");
         sb.AppendLine(
             "    [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]"
@@ -1584,6 +1647,7 @@ public sealed class JsonSerializerGenerator : IIncrementalGenerator
         );
         sb.AppendLine("        new System.FormatException(prefix + offset.ToString() + suffix);");
         sb.AppendLine("}");
+        return sb.ToString();
     }
 
     private static string GenerateTypeCode(
@@ -2997,7 +3061,7 @@ public sealed class JsonSerializerGenerator : IIncrementalGenerator
             sb.AppendLine("Streaming.DeserializeStreaming(ref reader, null, out result);");
             sb.AppendLine("                if (__status == ReadStatus.EndOfInput)");
             sb.AppendLine(
-                "                    throw __PicoJsonCold.Err(\"Expected a JSON object at offset \", reader.BytesConsumed, \" but found \" + reader.TokenType + \".\");"
+                "                    throw __PicoSerDe_ColdJson.Err(\"Expected a JSON object at offset \", reader.BytesConsumed, \" but found \" + reader.TokenType + \".\");"
             );
             sb.AppendLine("                if (__status == ReadStatus.NeedMoreData)");
             sb.AppendLine(
@@ -3055,7 +3119,7 @@ public sealed class JsonSerializerGenerator : IIncrementalGenerator
             if (!type.IsValueType)
                 sb.AppendLine("            if (reader.TokenType == TokenType.Null) return null!;");
             sb.AppendLine(
-                "            if (reader.TokenType != TokenType.ObjectStart) throw __PicoJsonCold.Err(\"Expected a JSON object at offset \", reader.BytesConsumed, \" but found \" + reader.TokenType + \".\");"
+                "            if (reader.TokenType != TokenType.ObjectStart) throw __PicoSerDe_ColdJson.Err(\"Expected a JSON object at offset \", reader.BytesConsumed, \" but found \" + reader.TokenType + \".\");"
             );
             if (!hasCtor)
                 foreach (var rp in type.Properties.Where(p => p.IsRequired))
@@ -3106,7 +3170,7 @@ public sealed class JsonSerializerGenerator : IIncrementalGenerator
                     "                else if (reader.Options?.UnmappedMemberHandling == PicoJetson.JsonUnmappedMemberHandling.Disallow)"
                 );
                 sb.AppendLine(
-                    "                    throw __PicoJsonCold.Err(\"Unexpected property '\" + Encoding.UTF8.GetString(propNameSpan) + \"' at offset \", reader.BytesConsumed);"
+                    "                    throw __PicoSerDe_ColdJson.Err(\"Unexpected property '\" + Encoding.UTF8.GetString(propNameSpan) + \"' at offset \", reader.BytesConsumed);"
                 );
                 sb.AppendLine("                else reader.TrySkip();");
             }
@@ -5743,7 +5807,7 @@ public sealed class JsonSerializerGenerator : IIncrementalGenerator
                 "            if (reader.TokenType == TokenType.Null) { result = null; return ReadStatus.Success; }"
             );
         sb.AppendLine(
-            "            if (reader.TokenType != TokenType.ObjectStart) throw __PicoJsonCold.Err(\"Expected a JSON object at offset \", reader.BytesConsumed, \" but found \" + reader.TokenType + \".\");"
+            "            if (reader.TokenType != TokenType.ObjectStart) throw __PicoSerDe_ColdJson.Err(\"Expected a JSON object at offset \", reader.BytesConsumed, \" but found \" + reader.TokenType + \".\");"
         );
         sb.AppendLine("        }");
         sb.AppendLine();
@@ -5790,7 +5854,7 @@ public sealed class JsonSerializerGenerator : IIncrementalGenerator
                 "            else if (reader.Options?.UnmappedMemberHandling == PicoJetson.JsonUnmappedMemberHandling.Disallow)"
             );
             sb.AppendLine(
-                "                throw __PicoJsonCold.Err(\"Unexpected property '\" + Encoding.UTF8.GetString(propNameSpan) + \"' at offset \", reader.BytesConsumed);"
+                "                throw __PicoSerDe_ColdJson.Err(\"Unexpected property '\" + Encoding.UTF8.GetString(propNameSpan) + \"' at offset \", reader.BytesConsumed);"
             );
             sb.AppendLine("            else reader.TrySkip();");
         }
@@ -6817,7 +6881,7 @@ public sealed class JsonSerializerGenerator : IIncrementalGenerator
         else
             sb.AppendLine("                    return null!;");
         sb.AppendLine(
-            "                if (!reader.IsResumed && reader.TokenType != TokenType.ArrayStart) throw __PicoJsonCold.Err(\"Expected a JSON array at offset \", reader.BytesConsumed, \" but found \" + reader.TokenType + \".\");"
+            "                if (!reader.IsResumed && reader.TokenType != TokenType.ArrayStart) throw __PicoSerDe_ColdJson.Err(\"Expected a JSON array at offset \", reader.BytesConsumed, \" but found \" + reader.TokenType + \".\");"
         );
         if (IsFusedElementKind(elemKind))
         {
@@ -7252,7 +7316,7 @@ public sealed class JsonSerializerGenerator : IIncrementalGenerator
             "            if (!reader.Read()) return reader.NeedsMoreData ? ReadStatus.NeedMoreData : reader.TokenType != TokenType.None ? ReadStatus.Success : ReadStatus.EndOfInput;"
         );
         sb.AppendLine(
-            "            if (reader.TokenType != TokenType.ArrayStart) throw __PicoJsonCold.Err(\"Expected a JSON array at offset \", reader.BytesConsumed, \" but found \" + reader.TokenType + \".\");"
+            "            if (reader.TokenType != TokenType.ArrayStart) throw __PicoSerDe_ColdJson.Err(\"Expected a JSON array at offset \", reader.BytesConsumed, \" but found \" + reader.TokenType + \".\");"
         );
         sb.AppendLine(
             "            if (reader.TokenType == TokenType.Null) return ReadStatus.Success;"
