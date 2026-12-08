@@ -42,7 +42,10 @@ public class JsonLongStringStreamingTests
     /// takes <b>49.5 s</b> on an idle machine (measured from this suite's own report span), so the old
     /// two-minute budget stood at 2.4× its workload and said more about the machine than about the code. With
     /// both target frameworks running at once (multi-targeting: two processes, every test twice) that case
-    /// timed out at exactly 2 m in <b>both</b> processes, while <c>-f net10.0</c> alone stayed green. Ten
+    /// timed out at exactly 2 m in <b>both</b> processes, while <c>-f net10.0</c> alone stayed green. That
+    /// doubling is history — the solution is single-targeted now (net11.0) and this case runs once, in 49.5 s
+    /// against a ten-minute budget — but the budget stays where it was measured: it is a hang guard, and
+    /// re-tightening it toward a single-run measurement would make it a speed expectation again. Ten
     /// minutes is the bound this repository's long tests already allow (the nested builds), and a real hang —
     /// the thing this attribute exists for — is still reported instead of waited for. The cost itself is a
     /// reader question, not a test question: per chunk the runner copies the buffer and constructs a reader,

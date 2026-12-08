@@ -66,7 +66,7 @@
     Restore must be RID-neutral, or the lock files cannot be host-independent.
     PublishAot=true makes the SDK infer PublishRuntimeIdentifier =
     $(NETCoreSdkPortableRuntimeIdentifier) and append it to RuntimeIdentifiers AT
-    RESTORE, which bakes a `net10.0/<host-rid>` section into every executable's
+    RESTORE, which bakes a `net11.0/<host-rid>` section into every executable's
     packages.lock.json. A lock generated on win-x64 then fails NU1004 on the
     linux/osx CI legs ("runtime identifiers have changed"), and the other way
     round, so the committed lock would depend on who last refreshed it.

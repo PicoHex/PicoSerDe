@@ -5,30 +5,38 @@ using System.Text;
 namespace PicoSerDe.Integration.Tests;
 
 /// <summary>
-/// A <b>cross-process</b> mutex around a nested <c>dotnet build</c>, so that two instances of this test
-/// assembly (one per target framework, run side by side by <c>dotnet test PicoSerDe.slnx</c>) cannot compile
+/// A <b>cross-process</b> mutex around a nested <c>dotnet build</c>, so that two processes cannot compile
 /// into the same <c>obj/</c> directory at the same time.
 /// <para>
 /// <b>The failure it removes.</b> <see cref="GeneratedBaselineRegenerationGateTests"/> rebuilds
 /// <c>tests/FormatCapabilities.Probe</c> and <see cref="ApiSurfaceDiffCriterionTests"/> builds
-/// <c>scripts/api-surface</c>. Both command lines are <b>identical</b> whichever TFM runs them: the nested
-/// build writes to <c>&lt;project&gt;/obj/Debug/&lt;tfm&gt;/</c> and <c>&lt;project&gt;/bin/Debug/&lt;tfm&gt;/</c>
-/// of the <i>project being built</i>, and both processes build all of its TFMs. So the second process writes
-/// over the first one's <c>*.dll</c> while the first still has it open, and MSBuild reports
-/// <c>CS2012: Cannot open '…/obj/Debug/net11.0/…dll' for writing — The process cannot access the file …
-/// because it is being used by another process</c>. Measured here (two full-solution runs): six
-/// <see cref="ApiSurfaceDiffCriterionTests"/> failures, and the baseline gate dying with CS2012 on
-/// <c>FormatCapabilities.Probe.dll</c> — while <c>-f net10.0</c> and <c>-f net11.0</c> each stayed green.
+/// <c>scripts/api-surface</c>. The nested build writes into the <i>built project's</i>
+/// <c>obj/</c> and <c>bin/</c> — directories that carry no identity of the process that started it, because
+/// every caller spells the same command line. Two such builds overlapping therefore compile into one
+/// <c>*.dll</c>, and MSBuild reports <c>CS2012: Cannot open '…/obj/Debug/net11.0/…dll' for writing — The
+/// process cannot access the file … because it is being used by another process</c>. Measured here (two
+/// full-solution runs): six <see cref="ApiSurfaceDiffCriterionTests"/> failures, and the baseline gate dying
+/// with CS2012 on <c>FormatCapabilities.Probe.dll</c>.
 /// </para>
 /// <para>
-/// <b>Why a wait, and not "each TFM builds into its own directory".</b> Redirecting the intermediate output
-/// (<c>-p:BaseIntermediateOutputPath=…</c>) is the obvious other answer and it does not work here: the
-/// restore's <c>project.assets.json</c> lives in <c>obj/</c>, so a relocated <c>obj/</c> needs its own
-/// restore (the gate deliberately runs <c>--no-restore</c>, one and a half seconds on every run), MSBuild
-/// wants those properties fixed before the NuGet targets are imported, and the probe builds <i>all</i> of its
-/// TFMs in one invocation, so a per-TFM directory would still need one build per TFM — multiplying the most
-/// expensive thing in the suite. Serialising the build costs the second caller <b>one</b> build's wait
-/// (measured 4–18 s for the probe) and changes nothing about what either caller compares.
+/// <b>Who the two processes were, and who they are now.</b> The collision was first found while this
+/// solution multi-targeted <c>net10.0;net11.0</c>: <c>dotnet test PicoSerDe.slnx</c> ran every test assembly
+/// once per TFM, as two processes, each running the same nested build — while <c>-f net10.0</c> and
+/// <c>-f net11.0</c> on their own were each green. The repository is single-targeted now (net11.0), so that
+/// particular pair cannot happen again; the exclusion stays because the <c>obj/</c> it guards is still shared
+/// with every process outside this suite (a <c>dotnet build</c> in another shell, the release script, a
+/// second copy of the suite, another worktree) and the cost of holding it is one uncontended file open per
+/// nested build.
+/// </para>
+/// <para>
+/// <b>Why a wait, and not "each caller builds into its own directory".</b> Redirecting the intermediate
+/// output (<c>-p:BaseIntermediateOutputPath=…</c>) is the obvious other answer and it does not work here: the
+/// restore's <c>project.assets.json</c> lives in <c>obj/</c>, so a relocated <c>obj/</c> needs a restore of
+/// its own (the gate deliberately runs <c>--no-restore</c>, one and a half seconds on every run), and MSBuild
+/// wants those properties fixed before the NuGet targets are imported — so every caller would pay a second
+/// restore of the most expensive thing in the suite to avoid a wait that costs one build (measured 4–18 s for
+/// the probe) and changes nothing about what either caller compares. (While the solution was multi-targeted
+/// there was a second, independent reason: a per-TFM directory still meant one build per TFM.)
 /// </para>
 /// <para>
 /// <b>Why a lock file and not a named <see cref="Mutex"/>.</b> A <see cref="Mutex"/> has thread affinity:

@@ -217,7 +217,7 @@ function Get-PackableProjects([string]$root, [switch]$NoCountGuard) {
         if (-not $assemblyName) { $assemblyName = $packageId }
         $targetFrameworks = "$($evaluated.TargetFramework)".Trim()
         if (-not $targetFrameworks) { $targetFrameworks = "$($evaluated.TargetFrameworks)".Trim() }
-        if (-not $targetFrameworks) { $targetFrameworks = "net10.0" }
+        if (-not $targetFrameworks) { $targetFrameworks = "net11.0" }
         $projects += [pscustomobject]@{
             Path            = $file.FullName
             Directory       = $file.DirectoryName
@@ -295,7 +295,7 @@ if (-not (Test-Path $toolDirectory)) { $toolDirectory = Join-Path $RepoRoot "scr
 if (-not (Test-Path (Join-Path $toolDirectory "ApiSurface.csproj"))) {
     Fail "api-surface tool not found (looked in '$PSScriptRoot/api-surface' and '$RepoRoot/scripts/api-surface')"
 }
-$script:ToolDll = Join-Path $toolDirectory "bin/Release/net10.0/picohex-api-surface.dll"
+$script:ToolDll = Join-Path $toolDirectory "bin/Release/net11.0/picohex-api-surface.dll"
 $script:ToolExit = 0
 
 Write-Step "Building api-surface tool"

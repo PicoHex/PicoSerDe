@@ -538,17 +538,24 @@ public class GeneratedBaselineRegenerationGateTests
     /// fakes a pass — <c>docs/r1/gate-evidence.md</c> spells this out. <c>-m:1</c> keeps the nested build to
     /// one project graph at a time, like the repo's own build instructions.
     /// <para>
-    /// <b>The whole rebuild runs under <see cref="NestedBuildLock"/>, and it has to.</b> The output
+    /// <b>The whole rebuild runs under <see cref="NestedBuildLock"/>, and it still does.</b> The output
     /// directory below is unique per call, but MSBuild's <b>intermediate</b> output is not: <c>-t:Rebuild</c>
     /// writes into <c>tests/FormatCapabilities.Probe/obj</c> and <c>bin</c>, paths that carry no instance
-    /// identity — and <c>dotnet test PicoSerDe.slnx</c> runs this same test from the <c>net10.0</c> <i>and</i>
-    /// the <c>net11.0</c> test process at once, so the two nested builds compile into one file and one of them
-    /// dies with <c>CS2012: … being used by another process</c>. <c>[NotInParallel]</c> on the test serialises
-    /// tests inside one process and cannot see the other one, so the exclusion has to be cross-process: the
-    /// second caller <b>waits</b> for the first, which costs it one rebuild's seconds (4–18 s, measured) and
-    /// changes nothing about what either caller compares. Measured before the lock existed: one
-    /// full-solution run failed this gate with CS2012 on <c>FormatCapabilities.Probe.dll</c> while both
-    /// <c>-f net10.0</c> and <c>-f net11.0</c> runs of this project were green.
+    /// identity. <c>[NotInParallel]</c> on the test serialises tests inside this process and cannot see any
+    /// other one, so the exclusion has to be cross-process: the second caller <b>waits</b> for the first,
+    /// which costs it one rebuild's seconds (4–18 s, measured) and changes nothing about what either caller
+    /// compares.
+    /// </para>
+    /// <para>
+    /// <b>The race it was built for is gone; the lock is not.</b> While the solution multi-targeted
+    /// <c>net10.0;net11.0</c>, <c>dotnet test PicoSerDe.slnx</c> ran this same test from two processes at
+    /// once, both compiling into that one <c>obj/</c>; measured then, one full-solution run failed this gate
+    /// with <c>CS2012</c> on <c>FormatCapabilities.Probe.dll</c> while <c>-f net10.0</c> and <c>-f net11.0</c>
+    /// were each green. The repository is single-targeted now (net11.0), so that second process no longer
+    /// exists. What remains is the same directory being written by a build started <i>outside</i> this suite
+    /// (a shell, a release run, a second copy of the suite, another worktree), which the lock covers for the
+    /// price of one uncontended file open per rebuild, so it stays until the nested build stops writing into a
+    /// shared <c>obj/</c> at all.
     /// </para>
     /// </remarks>
     static async Task<BuildResult> Regenerate(string root, string outputDirectory)

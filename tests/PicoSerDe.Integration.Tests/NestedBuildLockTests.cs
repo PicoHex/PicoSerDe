@@ -6,17 +6,22 @@ namespace PicoSerDe.Integration.Tests;
 /// The tests for <see cref="NestedBuildLock"/> — the cross-process mutex the two nested-build tests in this
 /// project take before they run <c>dotnet build</c>.
 /// <para>
-/// <b>Why this exists at all.</b> Two test projects are multi-targeted (<c>net10.0;net11.0</c>), and
-/// <c>dotnet test PicoSerDe.slnx</c> runs every TFM as its own <b>process</b>. A nested build writes into
-/// <c>&lt;project&gt;/obj</c> and <c>&lt;project&gt;/bin</c> — paths that carry no TFM of their own in this
-/// arrangement, because both processes invoke the <i>same</i> command line. Two processes running that build
-/// at the same time therefore compile into one file, and the loser dies with
-/// <c>CS2012: Cannot open '…/obj/Debug/net11.0/…dll' for writing … being used by another process</c> (and, for
-/// a file the build then reads, with <c>IOException</c> on a plain <c>File.WriteAllText</c>). Measured in this
-/// repository: one full-solution run produced six such failures on
+/// <b>Why this exists at all.</b> The suite used to run every test assembly twice, because two test projects
+/// were multi-targeted (<c>net10.0;net11.0</c>) and <c>dotnet test PicoSerDe.slnx</c> runs every TFM as its
+/// own <b>process</b>. A nested build writes into <c>&lt;project&gt;/obj</c> and <c>&lt;project&gt;/bin</c> —
+/// paths that name the project built, not the process building it, because both processes invoked the
+/// <i>same</i> command line. Two processes running that build at the same time therefore compiled into one
+/// file, and the loser died with <c>CS2012: Cannot open '…/obj/Debug/net11.0/…dll' for writing … being used by
+/// another process</c> (and, for a file the build then reads, with <c>IOException</c> on a plain
+/// <c>File.WriteAllText</c>). Measured in this repository: one full-solution run produced six such failures on
 /// <see cref="ApiSurfaceDiffCriterionTests"/> and one on the baseline gate, while each TFM on its own was
-/// green. TUnit's <c>[NotInParallel]</c> cannot help — it serialises tests inside one process, and these are
-/// two.
+/// green. TUnit's <c>[NotInParallel]</c> could not help — it serialises tests inside one process, and these
+/// were two.
+/// </para>
+/// <para>
+/// <b>Why these tests outlive that arrangement.</b> The repository is single-targeted now (net11.0), so the
+/// two-TFM pair is gone; the nested builds still write into an <c>obj/</c> shared with every other process on
+/// the machine, so <see cref="NestedBuildLock"/> stays and so do the tests that pin its behaviour.
 /// </para>
 /// <para>
 /// <b>These tests use identities no other test uses</b> (<see cref="Synthetic"/>). That is not tidiness: the
@@ -219,9 +224,9 @@ public class NestedBuildLockTests
 
     /// <summary>
     /// The tripwire: the two tests that run a nested build must <b>go through the lock</b>. Nothing else in
-    /// the tree can notice a refactor that drops it — the suite stays green on a single TFM run and only goes
-    /// red when two processes overlap, which is the failure mode this file exists for. So the coupling is
-    /// pinned here, the way the gate's own "the verdict is still a verdict" test pins its call site.
+    /// the tree can notice a refactor that drops it — the suite stays green on its own and only goes red when
+    /// two processes overlap, which is the failure mode this file exists for. So the coupling is pinned here,
+    /// the way the gate's own "the verdict is still a verdict" test pins its call site.
     /// </summary>
     [Test]
     public async Task BothNestedBuildsInThisProject_GoThroughTheLock()
@@ -244,8 +249,9 @@ public class NestedBuildLockTests
                 .IsTrue()
                 .Because(
                     $"{file} runs a nested `dotnet build`, so it must hold NestedBuildLock while it does — "
-                        + "without it, `dotnet test PicoSerDe.slnx` (both TFMs at once) fails with CS2012 in "
-                        + "that project's obj/, while each TFM on its own is green"
+                        + "without it, any second process building that project at the same time (another "
+                        + "suite, a `dotnet build` in a shell, the release script) fails with CS2012 in its "
+                        + "obj/"
                 );
         }
     }

@@ -76,25 +76,25 @@ jobs:
       # discovery in this repo, so each test project is executed directly with
       # `dotnet run` (see the tunit-runner skill).
       - name: Run PicoSerDe.Core tests
-        run: dotnet run --project PicoSerDe.Core/tests/PicoSerDe.Core.Tests/PicoSerDe.Core.Tests.csproj -f net10.0 -c Release --no-build -p:PublishAot=false
+        run: dotnet run --project PicoSerDe.Core/tests/PicoSerDe.Core.Tests/PicoSerDe.Core.Tests.csproj -f net11.0 -c Release --no-build -p:PublishAot=false
       - name: Run PicoJetson.Unit tests
-        run: dotnet run --project PicoJetson/tests/PicoJetson.Unit.Tests/PicoJetson.Unit.Tests.csproj -f net10.0 -c Release --no-build -p:PublishAot=false
+        run: dotnet run --project PicoJetson/tests/PicoJetson.Unit.Tests/PicoJetson.Unit.Tests.csproj -f net11.0 -c Release --no-build -p:PublishAot=false
       - name: Run PicoJetson.Integration tests
-        run: dotnet run --project PicoJetson/tests/PicoJetson.Integration.Tests/PicoJetson.Integration.Tests.csproj -f net10.0 -c Release --no-build -p:PublishAot=false
+        run: dotnet run --project PicoJetson/tests/PicoJetson.Integration.Tests/PicoJetson.Integration.Tests.csproj -f net11.0 -c Release --no-build -p:PublishAot=false
       - name: Run PicoJetson.Functional tests
-        run: dotnet run --project PicoJetson/tests/PicoJetson.Functional.Tests/PicoJetson.Functional.Tests.csproj -f net10.0 -c Release --no-build -p:PublishAot=false
+        run: dotnet run --project PicoJetson/tests/PicoJetson.Functional.Tests/PicoJetson.Functional.Tests.csproj -f net11.0 -c Release --no-build -p:PublishAot=false
       - name: Run PicoIni tests
-        run: dotnet run --project PicoIni/tests/PicoIni.Tests/PicoIni.Tests.csproj -f net10.0 -c Release --no-build -p:PublishAot=false
+        run: dotnet run --project PicoIni/tests/PicoIni.Tests/PicoIni.Tests.csproj -f net11.0 -c Release --no-build -p:PublishAot=false
       - name: Run PicoMsgPack tests
-        run: dotnet run --project PicoMsgPack/tests/PicoMsgPack.Tests/PicoMsgPack.Tests.csproj -f net10.0 -c Release --no-build -p:PublishAot=false
+        run: dotnet run --project PicoMsgPack/tests/PicoMsgPack.Tests/PicoMsgPack.Tests.csproj -f net11.0 -c Release --no-build -p:PublishAot=false
       - name: Run PicoToml tests
-        run: dotnet run --project PicoToml/tests/PicoToml.Tests/PicoToml.Tests.csproj -f net10.0 -c Release --no-build -p:PublishAot=false
+        run: dotnet run --project PicoToml/tests/PicoToml.Tests/PicoToml.Tests.csproj -f net11.0 -c Release --no-build -p:PublishAot=false
       - name: Run PicoYaml tests
-        run: dotnet run --project PicoYaml/tests/PicoYaml.Tests/PicoYaml.Tests.csproj -f net10.0 -c Release --no-build -p:PublishAot=false
+        run: dotnet run --project PicoYaml/tests/PicoYaml.Tests/PicoYaml.Tests.csproj -f net11.0 -c Release --no-build -p:PublishAot=false
       - name: Run cross-format integration tests
-        run: dotnet run --project tests/PicoSerDe.Integration.Tests/PicoSerDe.Integration.Tests.csproj -f net10.0 -c Release --no-build -p:PublishAot=false
+        run: dotnet run --project tests/PicoSerDe.Integration.Tests/PicoSerDe.Integration.Tests.csproj -f net11.0 -c Release --no-build -p:PublishAot=false
       - name: Run benchmark protocol tests
-        run: dotnet run --project tests/PicoBench.Protocol.Tests/PicoBench.Protocol.Tests.csproj -f net10.0 -c Release --no-build -p:PublishAot=false
+        run: dotnet run --project tests/PicoBench.Protocol.Tests/PicoBench.Protocol.Tests.csproj -f net11.0 -c Release --no-build -p:PublishAot=false
       - run: dotnet build PicoJetson/benchmarks/PicoJetson.Benchmarks/PicoJetson.Benchmarks.csproj -c Release --no-restore
       - run: dotnet build PicoIni/benchmarks/PicoIni.Benchmarks/PicoIni.Benchmarks.csproj -c Release --no-restore
       - run: dotnet build PicoToml/benchmarks/PicoToml.Benchmarks/PicoToml.Benchmarks.csproj -c Release --no-restore
@@ -117,28 +117,28 @@ jobs:
         env:
           PICOBENCH_ALLOW_ZERO_PUBLISH: 1
         run: |
-          dotnet run --project PicoJetson/benchmarks/PicoJetson.Benchmarks -f net10.0 -c Release --no-build | tee picojetson-smoke.txt
+          dotnet run --project PicoJetson/benchmarks/PicoJetson.Benchmarks -f net11.0 -c Release --no-build | tee picojetson-smoke.txt
           grep PICOBENCH_SUMMARY picojetson-smoke.txt >> "$GITHUB_STEP_SUMMARY"
       - name: Run PicoIni benchmarks (smoke)
         shell: bash
         env:
           PICOBENCH_ALLOW_ZERO_PUBLISH: 1
         run: |
-          dotnet run --project PicoIni/benchmarks/PicoIni.Benchmarks -f net10.0 -c Release --no-build | tee picoini-smoke.txt
+          dotnet run --project PicoIni/benchmarks/PicoIni.Benchmarks -f net11.0 -c Release --no-build | tee picoini-smoke.txt
           grep PICOBENCH_SUMMARY picoini-smoke.txt >> "$GITHUB_STEP_SUMMARY"
       - name: Run PicoToml benchmarks (smoke)
         shell: bash
         env:
           PICOBENCH_ALLOW_ZERO_PUBLISH: 1
         run: |
-          dotnet run --project PicoToml/benchmarks/PicoToml.Benchmarks -f net10.0 -c Release --no-build | tee picotoml-smoke.txt
+          dotnet run --project PicoToml/benchmarks/PicoToml.Benchmarks -f net11.0 -c Release --no-build | tee picotoml-smoke.txt
           grep PICOBENCH_SUMMARY picotoml-smoke.txt >> "$GITHUB_STEP_SUMMARY"
       - name: Run PicoYaml benchmarks (smoke)
         shell: bash
         env:
           PICOBENCH_ALLOW_ZERO_PUBLISH: 1
         run: |
-          dotnet run --project PicoYaml/benchmarks/PicoYaml.Benchmarks -f net10.0 -c Release --no-build | tee picoyaml-smoke.txt
+          dotnet run --project PicoYaml/benchmarks/PicoYaml.Benchmarks -f net11.0 -c Release --no-build | tee picoyaml-smoke.txt
           grep PICOBENCH_SUMMARY picoyaml-smoke.txt >> "$GITHUB_STEP_SUMMARY"
       # JIT only: the unified MsgPack benchmark cannot run under NativeAOT (see its csproj).
       - name: Run PicoMsgPack benchmarks (smoke)
@@ -146,7 +146,7 @@ jobs:
         env:
           PICOBENCH_ALLOW_ZERO_PUBLISH: 1
         run: |
-          dotnet run --project PicoMsgPack/benchmarks/PicoMsgPack.Benchmarks -f net10.0 -c Release --no-build | tee picomsgpack-smoke.txt
+          dotnet run --project PicoMsgPack/benchmarks/PicoMsgPack.Benchmarks -f net11.0 -c Release --no-build | tee picomsgpack-smoke.txt
           grep PICOBENCH_SUMMARY picomsgpack-smoke.txt >> "$GITHUB_STEP_SUMMARY"
 
       # The one canary, on the leg that is most predictable: a GitHub-hosted
@@ -160,7 +160,7 @@ jobs:
         run: |
           # `set +e` so the summary line still reaches the job page when the run fails.
           set +e
-          dotnet run --project PicoJetson/benchmarks/PicoJetson.Benchmarks -f net10.0 -c Release --no-build | tee canary.txt
+          dotnet run --project PicoJetson/benchmarks/PicoJetson.Benchmarks -f net11.0 -c Release --no-build | tee canary.txt
           smoke_exit=$?
           set -e
           grep PICOBENCH_SUMMARY canary.txt >> "$GITHUB_STEP_SUMMARY" || true
@@ -208,11 +208,11 @@ jobs:
       - name: Create local feed dir (NuGet.config local source)
         shell: bash
         run: mkdir -p ./artifacts/nupkg
-      - run: dotnet publish PicoJetson/samples/PicoJetson.Sample/PicoJetson.Sample.csproj -c Release -f net10.0 -r ${{ matrix.rid }} --self-contained
-      - run: dotnet publish PicoIni/samples/PicoIni.Sample/PicoIni.Sample.csproj -c Release -f net10.0 -r ${{ matrix.rid }} --self-contained
-      - run: dotnet publish PicoToml/samples/PicoToml.Sample/PicoToml.Sample.csproj -c Release -f net10.0 -r ${{ matrix.rid }} --self-contained
-      - run: dotnet publish PicoYaml/samples/PicoYaml.Sample/PicoYaml.Sample.csproj -c Release -f net10.0 -r ${{ matrix.rid }} --self-contained
-      - run: dotnet publish PicoMsgPack/samples/PicoMsgPack.Sample/PicoMsgPack.Sample.csproj -c Release -f net10.0 -r ${{ matrix.rid }} --self-contained
+      - run: dotnet publish PicoJetson/samples/PicoJetson.Sample/PicoJetson.Sample.csproj -c Release -f net11.0 -r ${{ matrix.rid }} --self-contained
+      - run: dotnet publish PicoIni/samples/PicoIni.Sample/PicoIni.Sample.csproj -c Release -f net11.0 -r ${{ matrix.rid }} --self-contained
+      - run: dotnet publish PicoToml/samples/PicoToml.Sample/PicoToml.Sample.csproj -c Release -f net11.0 -r ${{ matrix.rid }} --self-contained
+      - run: dotnet publish PicoYaml/samples/PicoYaml.Sample/PicoYaml.Sample.csproj -c Release -f net11.0 -r ${{ matrix.rid }} --self-contained
+      - run: dotnet publish PicoMsgPack/samples/PicoMsgPack.Sample/PicoMsgPack.Sample.csproj -c Release -f net11.0 -r ${{ matrix.rid }} --self-contained
 
   # The AOT benchmark claim has to be executed, not asserted: the unified MsgPack
   # benchmark silently stopped being able to AOT when its models gained an enum, and
@@ -236,7 +236,7 @@ jobs:
         run: mkdir -p ./artifacts/nupkg
       - name: Publish the AOT MsgPack benchmark
         shell: bash
-        run: dotnet publish PicoMsgPack/benchmarks/PicoMsgPack.Benchmarks.Aot/PicoMsgPack.Benchmarks.Aot.csproj -f net10.0 -c Release -r linux-x64 -o ./bench-aot
+        run: dotnet publish PicoMsgPack/benchmarks/PicoMsgPack.Benchmarks.Aot/PicoMsgPack.Benchmarks.Aot.csproj -f net11.0 -c Release -r linux-x64 -o ./bench-aot
       - name: Run it — both sides must actually be AOT
         shell: bash
         run: ./bench-aot/PicoMsgPack.Benchmarks.Aot

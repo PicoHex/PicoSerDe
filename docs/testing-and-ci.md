@@ -67,7 +67,7 @@ PicoJetson tests are split into Unit / Integration / Functional projects with cl
   .Gen     .Gen       .Gen      .Gen     .Gen      ← embedded in each runtime nupkg
 ```
 
-- **One-package install**: each format → runtime library (net10.0) with its source generator (netstandard2.0) **embedded** in the nupkg (`analyzers/dotnet/cs` + `build/PicoX.targets`) — a single `PackageReference` is enough; standalone `.Gen` packages are legacy/optional
+- **One-package install**: each format → runtime library (net11.0) with its source generator (netstandard2.0) **embedded** in the nupkg (`analyzers/dotnet/cs` + `build/PicoX.targets`) — a single `PackageReference` is enough; standalone `.Gen` packages are legacy/optional
 - **`ref struct`** readers/writers — stack-allocated, zero heap allocation on hot path
 - **Static `SerRegistry<TFormat, T>`** — per-format registries in PicoSerDe.Core; JIT/AOT inlineable, no dictionary lookups
 - **`file struct`** generated implementations — devirtualization without sealed class overhead

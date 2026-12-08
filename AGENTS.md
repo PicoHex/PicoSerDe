@@ -174,10 +174,12 @@ clothes.
 
 ## Ablation (how to find the fences nobody is watching)
 
-**Two traps before you start.** The baseline gate rebuilds `tests/FormatCapabilities.Probe` for
-**both** target frameworks, so in a worktree where only one framework has been restored it fails with
+**Two traps before you start.** The baseline gate rebuilds `tests/FormatCapabilities.Probe` with a nested
+`dotnet build`, so in a worktree where that project has not been restored it fails with
 `CS0006 ... net11.0/ref/...dll could not be found`. That is not a regression - exclude it and say so.
-And pin `-f net10.0` on every run or the suite runs twice.
+And in a worktree created before the move to a single target framework, a test project may still be built
+for `net10.0` as well; `-f net11.0` on every run pins the leg you mean (single-targeted projects ignore the
+flag, so it is right either way).
 
 A green suite says the tests pass, not that they would fail. An **ablation** answers the second question:
 break one protection at a time and see whether anything goes red. Red means the protection is pinned;

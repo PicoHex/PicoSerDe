@@ -45,7 +45,7 @@ public class ApiSurfaceDiffCriterionTests
     /// when the suite is run in Release.
     /// </summary>
     const string ToolAssemblyRelativePath =
-        "scripts/api-surface/bin/Debug/net10.0/picohex-api-surface.dll";
+        "scripts/api-surface/bin/Debug/net11.0/picohex-api-surface.dll";
 
     /// <summary>A build or a run that has not finished in minutes is a hang, not a slow machine.</summary>
     static readonly TimeSpan BuildTimeout = TimeSpan.FromMinutes(10);
@@ -448,10 +448,12 @@ public class ApiSurfaceDiffCriterionTests
     {
         var root = TestRepo.Root();
 
-        // The tool's obj/ and bin/ are not per-TFM and not per-process: the net10.0 and the net11.0 test
-        // process both run this exact command, so without the cross-process lock they compile into one
-        // file and the loser fails with `CS2012: … picohex-api-surface.dll … being used by another
-        // process` — six tests red in a full `dotnet test PicoSerDe.slnx` run, green one TFM at a time.
+        // Kept after the repository became single-target (net11.0), which is what removed the two-process
+        // collision this lock was built for: the exclusion is what makes this nested `dotnet build` safe
+        // against processes that do NOT come from this suite at all — a `dotnet build` or a release run
+        // in another shell, the same suite started twice, two worktrees side by side. The cost of keeping
+        // it is one uncontended FileStream open per nested build; the cost of dropping it is the CS2012
+        // failure documented on NestedBuildLock.
         using var buildLock = await NestedBuildLock.AcquireAsync(
             root,
             ToolProjectRelativePath,

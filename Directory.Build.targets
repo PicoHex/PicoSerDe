@@ -52,8 +52,11 @@
     <!-- -f $(TargetFramework) is REQUIRED, not cosmetic: this Exec starts a NEW msbuild
          process, which re-evaluates the project from scratch and inherits nothing about
          the framework this Run target was invoked for. The Exe projects here are
-         multi-targeted (net10.0;net11.0), so the nested `dotnet publish` would otherwise
-         fail with NETSDK1129 "the project does not have a single target framework". -->
+         SINGLE-targeted (net11.0), so the flag is currently the only TFM there is and
+         `dotnet publish` would resolve the same one on its own - it stays because it is
+         the cheap direction: re-add a second TFM anywhere in this repository and the
+         nested publish fails with NETSDK1129 "the project does not have a single target
+         framework" unless the framework is stated here. Do not drop it as redundant. -->
     <Exec
       Command="dotnet publish &quot;$(MSBuildProjectFullPath)&quot;
         -f $(TargetFramework)

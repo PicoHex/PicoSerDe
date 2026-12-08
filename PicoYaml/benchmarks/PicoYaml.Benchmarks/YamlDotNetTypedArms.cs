@@ -3,7 +3,8 @@
 // Under CoreCLR, YamlDotNet 18.1.0's typed API is exactly one library call in and one out, so
 // it is a fair counterpart to YamlSerializer.Serialize / Deserialize<T>. Under NativeAOT it is
 // not: the same two calls do not produce an answer at all. Measured on this repository's
-// benchmark models (win-x64, NativeAOT, net10.0):
+// benchmark models (win-x64, NativeAOT, net10.0 — the TFM in force when the measurement was
+// taken; the benchmark project targets net11.0 now and the failure is not TFM-specific):
 //
 //   Deserialize<T>(text) -> YamlDotNet.Core.YamlException: Exception during deserialization
 //        <- System.InvalidOperationException: Failed to create an instance of type 'SimplePoco'.

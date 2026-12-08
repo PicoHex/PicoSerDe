@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+    <TargetFramework>net11.0</TargetFramework>
     <!--
       JIT ONLY. This benchmark cannot run under NativeAOT and must not claim to:
       MessagePack-CSharp builds formatters for enums and generic collections at run
