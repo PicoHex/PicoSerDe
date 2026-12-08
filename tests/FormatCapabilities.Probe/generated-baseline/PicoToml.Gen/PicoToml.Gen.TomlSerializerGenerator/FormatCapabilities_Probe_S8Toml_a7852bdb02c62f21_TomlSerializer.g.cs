@@ -2,107 +2,103 @@
 #nullable enable
 using System; using System.Buffers; using System.Text; using System.Runtime.CompilerServices;
 using PicoSerDe.Core; using PicoToml;
-
 namespace FormatCapabilities.Probe;
-
 file readonly struct S8Toml_TomlSer : ISerializer<S8Toml>, global::PicoSerDe.Core.IOptionsSerializer<
 S8Toml> {
-    public void Serialize(IBufferWriter<byte> w, S8Toml v) => Serialize(w, v, null);
-    public void Serialize(IBufferWriter<byte> w, S8Toml v, global::PicoSerDe.Core.SerOptions? options) {
-        var __opts = (global::PicoToml.TomlOptions?)options;
-        var tw = new TomlWriter(w, indented: __opts?.Indented ?? false);
-        tw.WriteStartArray("V"u8);
-        foreach (var __item in v.V)
-        {
-            tw.WriteStartArray(""u8);
-            foreach (var __item1 in __item)
-            {
-                tw.WriteArrayValue(__item1);
-            }
-            tw.WriteEndArray();
-        }
-        tw.WriteEndArray();
-    } }
-file readonly struct S8Toml_TomlDes : IDeserializer<S8Toml> {
-    public S8Toml Deserialize(ReadOnlySpan<byte> d) {
-        var r = new TomlReader(d);
-        var o = new S8Toml();
-        r.Read();
-        while (true) {
-            if (r.TokenType == TokenType.PropertyName) {
-                var k = r.KeySpan;
-                if (TextHelpers.Eq(k, "V"u8)) {
-                    var __tmpList = new System.Collections.Generic.List<global::System.Collections.Generic.HashSet<int>>(16);
-                    if (r.Read() && r.TokenType == TokenType.ArrayStart)
-                    {
-                        while (r.Read() && r.TokenType != TokenType.ArrayEnd)
-                        {
-                            if (r.TokenType == TokenType.ArrayStart)
-                            {
-                                var __tmpList1 = new System.Collections.Generic.List<int>(16);
-                                while (r.Read() && r.TokenType != TokenType.ArrayEnd)
-                                {
-                                    r.TryGetInt32(out var __ev);
-                                    __tmpList1.Add(__ev);
-                                }
-                                global::System.Collections.Generic.HashSet<int> __cnv1 = default!;
-                                __cnv1 = new System.Collections.Generic.HashSet<int>(__tmpList1);
-                                __tmpList.Add(__cnv1);
-                            }
-                        }
-                    }
-                    o.V = __tmpList;
-                }
-                if (!r.Read()) break;
-                continue;
-            }
-            if (!r.Read()) break;
-        }
-        return o;
-    } }
-
-file static class S8Toml_TomlStreaming {
-    internal static ReadStatus DeserializeStreaming(ref TomlReader r, S8Toml? partial, out 
-S8Toml? result) {
-        var o = partial ?? new S8Toml();
-        result = o;
-        if (!r.IsResumed) {
-            r.Mark(); if (!r.Read()) { if (r.NeedsMoreData) { r.RewindToMark(); return ReadStatus.NeedMoreData; } return ReadStatus.Success; }
-        }
-        while (true) {
-            if (r.TokenType == TokenType.PropertyName) {
-                var k = r.KeySpan;
-                if (TextHelpers.Eq(k, "V"u8)) {
-                    var __tmpList = new System.Collections.Generic.List<global::System.Collections.Generic.HashSet<int>>(16);
-                    if (r.Read() && r.TokenType == TokenType.ArrayStart)
-                    {
-                        while (r.Read() && r.TokenType != TokenType.ArrayEnd)
-                        {
-                            if (r.TokenType == TokenType.ArrayStart)
-                            {
-                                var __tmpList1 = new System.Collections.Generic.List<int>(16);
-                                while (r.Read() && r.TokenType != TokenType.ArrayEnd)
-                                {
-                                    r.TryGetInt32(out var __ev);
-                                    __tmpList1.Add(__ev);
-                                }
-                                global::System.Collections.Generic.HashSet<int> __cnv1 = default!;
-                                __cnv1 = new System.Collections.Generic.HashSet<int>(__tmpList1);
-                                __tmpList.Add(__cnv1);
-                            }
-                        }
-                    }
-                    o.V = __tmpList;
-                }
-                if (r.NeedsMoreData) { r.RewindToMark(); return ReadStatus.NeedMoreData; }
-                r.Mark(); if (!r.Read()) { if (r.NeedsMoreData) { r.RewindToMark(); result = o; return ReadStatus.NeedMoreData; } result = o; return ReadStatus.Success; }
-                continue;
-            }
-            r.Mark(); if (!r.Read()) { if (r.NeedsMoreData) { r.RewindToMark(); result = o; return ReadStatus.NeedMoreData; } result = o; return ReadStatus.Success; }
-        }
-    }
+public void Serialize(IBufferWriter<byte> w, S8Toml v) => Serialize(w, v, null);
+public void Serialize(IBufferWriter<byte> w, S8Toml v, global::PicoSerDe.Core.SerOptions? options) {
+var __opts = (global::PicoToml.TomlOptions?)options;
+var tw = new TomlWriter(w, indented: __opts?.Indented ?? false);
+tw.WriteStartArray("V"u8);
+foreach (var __item in v.V)
+{
+tw.WriteStartArray(""u8);
+foreach (var __item1 in __item)
+{
+tw.WriteArrayValue(__item1);
 }
-
+tw.WriteEndArray();
+}
+tw.WriteEndArray();
+} }
+file readonly struct S8Toml_TomlDes : IDeserializer<S8Toml> {
+public S8Toml Deserialize(ReadOnlySpan<byte> d) {
+var r = new TomlReader(d);
+var o = new S8Toml();
+r.Read();
+while (true) {
+if (r.TokenType == TokenType.PropertyName) {
+var k = r.KeySpan;
+if (TextHelpers.Eq(k, "V"u8)) {
+var __tmpList = new System.Collections.Generic.List<global::System.Collections.Generic.HashSet<int>>(16);
+if (r.Read() && r.TokenType == TokenType.ArrayStart)
+{
+while (r.Read() && r.TokenType != TokenType.ArrayEnd)
+{
+if (r.TokenType == TokenType.ArrayStart)
+{
+var __tmpList1 = new System.Collections.Generic.List<int>(16);
+while (r.Read() && r.TokenType != TokenType.ArrayEnd)
+{
+r.TryGetInt32(out var __ev);
+__tmpList1.Add(__ev);
+}
+global::System.Collections.Generic.HashSet<int> __cnv1 = default!;
+__cnv1 = new System.Collections.Generic.HashSet<int>(__tmpList1);
+__tmpList.Add(__cnv1);
+}
+}
+}
+o.V = __tmpList;
+}
+if (!r.Read()) break;
+continue;
+}
+if (!r.Read()) break;
+}
+return o;
+} }
+file static class S8Toml_TomlStreaming {
+internal static ReadStatus DeserializeStreaming(ref TomlReader r, S8Toml? partial, out
+S8Toml? result) {
+var o = partial ?? new S8Toml();
+result = o;
+if (!r.IsResumed) {
+r.Mark(); if (!r.Read()) { if (r.NeedsMoreData) { r.RewindToMark(); return ReadStatus.NeedMoreData; } return ReadStatus.Success; }
+}
+while (true) {
+if (r.TokenType == TokenType.PropertyName) {
+var k = r.KeySpan;
+if (TextHelpers.Eq(k, "V"u8)) {
+var __tmpList = new System.Collections.Generic.List<global::System.Collections.Generic.HashSet<int>>(16);
+if (r.Read() && r.TokenType == TokenType.ArrayStart)
+{
+while (r.Read() && r.TokenType != TokenType.ArrayEnd)
+{
+if (r.TokenType == TokenType.ArrayStart)
+{
+var __tmpList1 = new System.Collections.Generic.List<int>(16);
+while (r.Read() && r.TokenType != TokenType.ArrayEnd)
+{
+r.TryGetInt32(out var __ev);
+__tmpList1.Add(__ev);
+}
+global::System.Collections.Generic.HashSet<int> __cnv1 = default!;
+__cnv1 = new System.Collections.Generic.HashSet<int>(__tmpList1);
+__tmpList.Add(__cnv1);
+}
+}
+}
+o.V = __tmpList;
+}
+if (r.NeedsMoreData) { r.RewindToMark(); return ReadStatus.NeedMoreData; }
+r.Mark(); if (!r.Read()) { if (r.NeedsMoreData) { r.RewindToMark(); result = o; return ReadStatus.NeedMoreData; } result = o; return ReadStatus.Success; }
+continue;
+}
+r.Mark(); if (!r.Read()) { if (r.NeedsMoreData) { r.RewindToMark(); result = o; return ReadStatus.NeedMoreData; } result = o; return ReadStatus.Success; }
+}
+}
+}
 file static class S8Toml_Reg { [ModuleInitializer] internal static void R() { TomlSerializer.Register<S8Toml>(new S8Toml_TomlSer(), new S8Toml_TomlDes());
 TomlSerializer.RegisterStreaming<S8Toml>(S8Toml_TomlStreaming.DeserializeStreaming);
-    } }
+} }

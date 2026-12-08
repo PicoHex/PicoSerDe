@@ -291,9 +291,11 @@ public sealed class YamlSerializerGenerator : IIncrementalGenerator
             spc.AddSource(
                 hintName,
                 SourceText.From(
-                    polyTarget.FullyQualifiedName is not null
-                        ? GeneratePolyInnerHelper(cleanName, sn, polyTarget)
-                        : GenerateInnerHelper(cleanName, sn, props),
+                    PicoSerDe.Gen.SourceCompaction.Compact(
+                        polyTarget.FullyQualifiedName is not null
+                            ? GeneratePolyInnerHelper(cleanName, sn, polyTarget)
+                            : GenerateInnerHelper(cleanName, sn, props)
+                    ),
                     Encoding.UTF8
                 )
             );
@@ -309,7 +311,12 @@ public sealed class YamlSerializerGenerator : IIncrementalGenerator
             if (hintNames.Add(hintName))
                 spc.AddSource(
                     hintName,
-                    SourceText.From(GenerateDictInnerHelper(fullName, sn, dictProp), Encoding.UTF8)
+                    SourceText.From(
+                        PicoSerDe.Gen.SourceCompaction.Compact(
+                            GenerateDictInnerHelper(fullName, sn, dictProp)
+                        ),
+                        Encoding.UTF8
+                    )
                 );
         }
 
@@ -352,7 +359,10 @@ public sealed class YamlSerializerGenerator : IIncrementalGenerator
                 );
                 continue;
             }
-            spc.AddSource(hintName, SourceText.From(code, Encoding.UTF8));
+            spc.AddSource(
+                hintName,
+                SourceText.From(PicoSerDe.Gen.SourceCompaction.Compact(code), Encoding.UTF8)
+            );
         }
     }
 

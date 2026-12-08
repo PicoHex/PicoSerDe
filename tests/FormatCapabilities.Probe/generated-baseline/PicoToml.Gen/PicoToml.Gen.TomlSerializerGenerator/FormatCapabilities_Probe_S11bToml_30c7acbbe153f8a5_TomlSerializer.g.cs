@@ -2,108 +2,104 @@
 #nullable enable
 using System; using System.Buffers; using System.Text; using System.Runtime.CompilerServices;
 using PicoSerDe.Core; using PicoToml;
-
 namespace FormatCapabilities.Probe;
-
 file readonly struct S11bToml_TomlSer : ISerializer<S11bToml>, global::PicoSerDe.Core.IOptionsSerializer<
 S11bToml> {
-    public void Serialize(IBufferWriter<byte> w, S11bToml v) => Serialize(w, v, null);
-    public void Serialize(IBufferWriter<byte> w, S11bToml v, global::PicoSerDe.Core.SerOptions? options) {
-        var __opts = (global::PicoToml.TomlOptions?)options;
-        var tw = new TomlWriter(w, indented: __opts?.Indented ?? false);
-        if (v.B != null && global::PicoToml.TomlSerializer.HasCustomSerializer<global::FormatCapabilities.Probe.S11bTomlPartner>())
-        {
-            var __rcbB = new System.Buffers.ArrayBufferWriter<byte>();
-            global::PicoToml.TomlSerializer.SerializeCustom<global::FormatCapabilities.Probe.S11bTomlPartner>(__rcbB, v.B);
-            tw.WriteKeyValue("B"u8, System.Text.Encoding.UTF8.GetString(__rcbB.WrittenSpan));
-        }
-        tw.WriteKeyValue("Name"u8, v.Name);
-        if (!global::PicoToml.TomlSerializer.HasCustomSerializer<global::FormatCapabilities.Probe.S11bTomlPartner>())
-        {
-        if (v.B != null)
-        {
-            tw.WriteNestedTable("B"u8);
-            global::FormatCapabilities.Probe.FormatCapabilities_Probe_S11bTomlPartner_0c7cd577fdc408d9TomlInner.Serialize(tw, v.B);
-            tw.EndTable();
-        }
-        }
-    } }
-file readonly struct S11bToml_TomlDes : IDeserializer<S11bToml> {
-    public S11bToml Deserialize(ReadOnlySpan<byte> d) {
-        var r = new TomlReader(d);
-        var o = new S11bToml();
-        r.Read();
-        while (true) {
-            if (r.TokenType == TokenType.PropertyName) {
-                var k = r.KeySpan;
-                if (TextHelpers.Eq(k, "Name"u8)) {
-                    if (r.IsNullLiteral)
-                    {
-                        o.Name = null!;
-                    }
-                    else
-                    {
-                    o.Name = Encoding.UTF8.GetString(r.ValueSpan);
-                    }
-                }
-                if (!r.Read()) break;
-                continue;
-            }
-            if (r.TokenType == TokenType.ObjectStart) {
-                var __tblPos = r.BytesConsumed;
-                var tbl = r.TablePath;
-                if (TextHelpers.Eq(tbl, "B"u8)) {
-                    o.B = global::FormatCapabilities.Probe.FormatCapabilities_Probe_S11bTomlPartner_0c7cd577fdc408d9TomlInner.Deserialize(ref r);
-                }
-                if (r.TokenType == TokenType.None) break;
-                if (r.TokenType == TokenType.ObjectStart && r.BytesConsumed == __tblPos && !r.Read()) break;
-                continue;
-            }
-            if (!r.Read()) break;
-        }
-        return o;
-    } }
-
-file static class S11bToml_TomlStreaming {
-    internal static ReadStatus DeserializeStreaming(ref TomlReader r, S11bToml? partial, out 
-S11bToml? result) {
-        var o = partial ?? new S11bToml();
-        result = o;
-        if (!r.IsResumed) {
-            r.Mark(); if (!r.Read()) { if (r.NeedsMoreData) { r.RewindToMark(); return ReadStatus.NeedMoreData; } return ReadStatus.Success; }
-        }
-        while (true) {
-            if (r.TokenType == TokenType.PropertyName) {
-                var k = r.KeySpan;
-                if (TextHelpers.Eq(k, "Name"u8)) {
-                    if (r.IsNullLiteral)
-                    {
-                        o.Name = null!;
-                    }
-                    else
-                    {
-                    o.Name = Encoding.UTF8.GetString(r.ValueSpan);
-                    }
-                }
-                if (r.NeedsMoreData) { r.RewindToMark(); return ReadStatus.NeedMoreData; }
-                r.Mark(); if (!r.Read()) { if (r.NeedsMoreData) { r.RewindToMark(); result = o; return ReadStatus.NeedMoreData; } result = o; return ReadStatus.Success; }
-                continue;
-            }
-            if (r.TokenType == TokenType.ObjectStart) {
-                var __tblPos = r.BytesConsumed;
-                var tbl = r.TablePath;
-                if (TextHelpers.Eq(tbl, "B"u8)) {
-                    o.B = global::FormatCapabilities.Probe.FormatCapabilities_Probe_S11bTomlPartner_0c7cd577fdc408d9TomlInner.Deserialize(ref r);
-                }
-                if (r.NeedsMoreData) { r.RewindToMark(); return ReadStatus.NeedMoreData; }
-                if (r.BytesConsumed == __tblPos) { r.Mark(); if (!r.Read()) { if (r.NeedsMoreData) { r.RewindToMark(); result = o; return ReadStatus.NeedMoreData; } result = o; return ReadStatus.Success; } }
-                continue;
-            }
-            r.Mark(); if (!r.Read()) { if (r.NeedsMoreData) { r.RewindToMark(); result = o; return ReadStatus.NeedMoreData; } result = o; return ReadStatus.Success; }
-        }
-    }
+public void Serialize(IBufferWriter<byte> w, S11bToml v) => Serialize(w, v, null);
+public void Serialize(IBufferWriter<byte> w, S11bToml v, global::PicoSerDe.Core.SerOptions? options) {
+var __opts = (global::PicoToml.TomlOptions?)options;
+var tw = new TomlWriter(w, indented: __opts?.Indented ?? false);
+if (v.B != null && global::PicoToml.TomlSerializer.HasCustomSerializer<global::FormatCapabilities.Probe.S11bTomlPartner>())
+{
+var __rcbB = new System.Buffers.ArrayBufferWriter<byte>();
+global::PicoToml.TomlSerializer.SerializeCustom<global::FormatCapabilities.Probe.S11bTomlPartner>(__rcbB, v.B);
+tw.WriteKeyValue("B"u8, System.Text.Encoding.UTF8.GetString(__rcbB.WrittenSpan));
 }
-
+tw.WriteKeyValue("Name"u8, v.Name);
+if (!global::PicoToml.TomlSerializer.HasCustomSerializer<global::FormatCapabilities.Probe.S11bTomlPartner>())
+{
+if (v.B != null)
+{
+tw.WriteNestedTable("B"u8);
+global::FormatCapabilities.Probe.FormatCapabilities_Probe_S11bTomlPartner_0c7cd577fdc408d9TomlInner.Serialize(tw, v.B);
+tw.EndTable();
+}
+}
+} }
+file readonly struct S11bToml_TomlDes : IDeserializer<S11bToml> {
+public S11bToml Deserialize(ReadOnlySpan<byte> d) {
+var r = new TomlReader(d);
+var o = new S11bToml();
+r.Read();
+while (true) {
+if (r.TokenType == TokenType.PropertyName) {
+var k = r.KeySpan;
+if (TextHelpers.Eq(k, "Name"u8)) {
+if (r.IsNullLiteral)
+{
+o.Name = null!;
+}
+else
+{
+o.Name = Encoding.UTF8.GetString(r.ValueSpan);
+}
+}
+if (!r.Read()) break;
+continue;
+}
+if (r.TokenType == TokenType.ObjectStart) {
+var __tblPos = r.BytesConsumed;
+var tbl = r.TablePath;
+if (TextHelpers.Eq(tbl, "B"u8)) {
+o.B = global::FormatCapabilities.Probe.FormatCapabilities_Probe_S11bTomlPartner_0c7cd577fdc408d9TomlInner.Deserialize(ref r);
+}
+if (r.TokenType == TokenType.None) break;
+if (r.TokenType == TokenType.ObjectStart && r.BytesConsumed == __tblPos && !r.Read()) break;
+continue;
+}
+if (!r.Read()) break;
+}
+return o;
+} }
+file static class S11bToml_TomlStreaming {
+internal static ReadStatus DeserializeStreaming(ref TomlReader r, S11bToml? partial, out
+S11bToml? result) {
+var o = partial ?? new S11bToml();
+result = o;
+if (!r.IsResumed) {
+r.Mark(); if (!r.Read()) { if (r.NeedsMoreData) { r.RewindToMark(); return ReadStatus.NeedMoreData; } return ReadStatus.Success; }
+}
+while (true) {
+if (r.TokenType == TokenType.PropertyName) {
+var k = r.KeySpan;
+if (TextHelpers.Eq(k, "Name"u8)) {
+if (r.IsNullLiteral)
+{
+o.Name = null!;
+}
+else
+{
+o.Name = Encoding.UTF8.GetString(r.ValueSpan);
+}
+}
+if (r.NeedsMoreData) { r.RewindToMark(); return ReadStatus.NeedMoreData; }
+r.Mark(); if (!r.Read()) { if (r.NeedsMoreData) { r.RewindToMark(); result = o; return ReadStatus.NeedMoreData; } result = o; return ReadStatus.Success; }
+continue;
+}
+if (r.TokenType == TokenType.ObjectStart) {
+var __tblPos = r.BytesConsumed;
+var tbl = r.TablePath;
+if (TextHelpers.Eq(tbl, "B"u8)) {
+o.B = global::FormatCapabilities.Probe.FormatCapabilities_Probe_S11bTomlPartner_0c7cd577fdc408d9TomlInner.Deserialize(ref r);
+}
+if (r.NeedsMoreData) { r.RewindToMark(); return ReadStatus.NeedMoreData; }
+if (r.BytesConsumed == __tblPos) { r.Mark(); if (!r.Read()) { if (r.NeedsMoreData) { r.RewindToMark(); result = o; return ReadStatus.NeedMoreData; } result = o; return ReadStatus.Success; } }
+continue;
+}
+r.Mark(); if (!r.Read()) { if (r.NeedsMoreData) { r.RewindToMark(); result = o; return ReadStatus.NeedMoreData; } result = o; return ReadStatus.Success; }
+}
+}
+}
 file static class S11bToml_Reg { [ModuleInitializer] internal static void R() { TomlSerializer.Register<S11bToml>(new S11bToml_TomlSer(), new S11bToml_TomlDes());
 TomlSerializer.RegisterStreaming<S11bToml>(S11bToml_TomlStreaming.DeserializeStreaming);
-    } }
+} }

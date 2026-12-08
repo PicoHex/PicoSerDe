@@ -398,9 +398,11 @@ public sealed class JsonSerializerGenerator : IIncrementalGenerator
             spc.AddSource(
                 hintName,
                 SourceText.From(
-                    polyTarget.FullyQualifiedName is not null
-                        ? GeneratePolyInnerHelper(cleanName, safeName, polyTarget)
-                        : GenerateInnerHelper(cleanName, safeName, props),
+                    PicoSerDe.Gen.SourceCompaction.Compact(
+                        polyTarget.FullyQualifiedName is not null
+                            ? GeneratePolyInnerHelper(cleanName, safeName, polyTarget)
+                            : GenerateInnerHelper(cleanName, safeName, props)
+                    ),
                     Encoding.UTF8
                 )
             );
@@ -432,7 +434,13 @@ public sealed class JsonSerializerGenerator : IIncrementalGenerator
         {
             var helperHint = "__PicoAnyDictHelper.g.cs";
             if (hintNames.Add(helperHint))
-                spc.AddSource(helperHint, SourceText.From(GenerateAnyDictHelper(), Encoding.UTF8));
+                spc.AddSource(
+                    helperHint,
+                    SourceText.From(
+                        PicoSerDe.Gen.SourceCompaction.Compact(GenerateAnyDictHelper()),
+                        Encoding.UTF8
+                    )
+                );
         }
 
         // Generate inner helpers for nested Dictionary types
@@ -447,7 +455,9 @@ public sealed class JsonSerializerGenerator : IIncrementalGenerator
                 spc.AddSource(
                     hintName,
                     SourceText.From(
-                        GenerateDictInnerHelper(cleanName, safeName, dictProp),
+                        PicoSerDe.Gen.SourceCompaction.Compact(
+                            GenerateDictInnerHelper(cleanName, safeName, dictProp)
+                        ),
                         Encoding.UTF8
                     )
                 );
@@ -507,7 +517,10 @@ public sealed class JsonSerializerGenerator : IIncrementalGenerator
                 );
                 continue;
             }
-            spc.AddSource(mainHintName, SourceText.From(source, Encoding.UTF8));
+            spc.AddSource(
+                mainHintName,
+                SourceText.From(PicoSerDe.Gen.SourceCompaction.Compact(source), Encoding.UTF8)
+            );
         }
     }
 

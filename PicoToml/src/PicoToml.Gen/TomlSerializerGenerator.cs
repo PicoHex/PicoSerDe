@@ -284,9 +284,11 @@ public sealed class TomlSerializerGenerator : IIncrementalGenerator
             spc.AddSource(
                 hintName,
                 SourceText.From(
-                    polyTarget.FullyQualifiedName is not null
-                        ? GenPolyInner(fullName, safeName, polyTarget)
-                        : GenInner(fullName, safeName, props),
+                    PicoSerDe.Gen.SourceCompaction.Compact(
+                        polyTarget.FullyQualifiedName is not null
+                            ? GenPolyInner(fullName, safeName, polyTarget)
+                            : GenInner(fullName, safeName, props)
+                    ),
                     Encoding.UTF8
                 )
             );
@@ -302,7 +304,12 @@ public sealed class TomlSerializerGenerator : IIncrementalGenerator
             if (hintNames.Add(hintName))
                 spc.AddSource(
                     hintName,
-                    SourceText.From(GenDictInner(fullName, safeName, dictProp), Encoding.UTF8)
+                    SourceText.From(
+                        PicoSerDe.Gen.SourceCompaction.Compact(
+                            GenDictInner(fullName, safeName, dictProp)
+                        ),
+                        Encoding.UTF8
+                    )
                 );
         }
 
@@ -345,7 +352,10 @@ public sealed class TomlSerializerGenerator : IIncrementalGenerator
                 );
                 continue;
             }
-            spc.AddSource(hintName, SourceText.From(code, Encoding.UTF8));
+            spc.AddSource(
+                hintName,
+                SourceText.From(PicoSerDe.Gen.SourceCompaction.Compact(code), Encoding.UTF8)
+            );
         }
     }
 

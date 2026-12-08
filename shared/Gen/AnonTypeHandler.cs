@@ -705,7 +705,10 @@ internal static class AnonTypeHandler
 
         spc.AddSource(
             $"__AnonInterceptor_{fmtTag}_{info.UniqueId}_{csid}.g.cs",
-            SourceText.From(sb.ToString(), Encoding.UTF8)
+            SourceText.From(
+                PicoSerDe.Gen.SourceCompaction.Compact(sb.ToString()),
+                Encoding.UTF8
+            )
         );
     }
 

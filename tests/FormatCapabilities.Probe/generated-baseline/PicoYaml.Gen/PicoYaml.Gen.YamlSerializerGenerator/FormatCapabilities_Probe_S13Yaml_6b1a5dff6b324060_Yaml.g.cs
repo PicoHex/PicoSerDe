@@ -2,119 +2,114 @@
 #nullable enable
 using System; using System.Buffers; using System.Text; using System.Runtime.CompilerServices;
 using PicoSerDe.Core; using PicoYaml;
-
 namespace FormatCapabilities.Probe;
-
-
 file readonly struct S13Yaml_YS : ISerializer<S13Yaml>, global::PicoSerDe.Core.IOptionsSerializer<
 S13Yaml> {
-    public void Serialize(IBufferWriter<byte> w, S13Yaml v) => Serialize(w, v, null);
-    public void Serialize(IBufferWriter<byte> w, S13Yaml v, global::PicoSerDe.Core.SerOptions? options) {
-        var __opts = (global::PicoYaml.YamlOptions?)options;
-        var yw = new YamlWriter(w, indented: __opts?.Indented ?? false);
-        yw.WritePropertyName("V"u8);
-        yw.WriteStartMapping();
-        foreach (var __kvpHolder in v.V ?? new System.Collections.Generic.Dictionary<string, int?>(0))
-        {
-            yw.WritePropertyName(__kvpHolder.Key);
-            if (__kvpHolder.Value == null) { yw.WriteNull(); continue; }
-            var __kvp = System.Collections.Generic.KeyValuePair.Create(__kvpHolder.Key, __kvpHolder.Value.Value);
-            yw.WriteNumber(__kvp.Value);
-        }
-        yw.WriteEndMapping();
-    } }
-file readonly struct S13Yaml_YD : IDeserializer<S13Yaml> {
-    public S13Yaml Deserialize(ReadOnlySpan<byte> d) {
-        var r = new YamlReader(d);
-        var o = new S13Yaml();
-        if (!r.Read()) return o;
-        while (true) {
-            if (r.TokenType != TokenType.PropertyName) {
-                if (!r.Read()) break;
-                continue;
-            }
-            var k = r.KeySpan;
-            if (TextHelpers.Eq(k, "V"u8)) {
-                o.V ??= new System.Collections.Generic.Dictionary<string, int?>();
-                if (!r.Read()) break; // document ended here
-                if (r.TokenType == TokenType.ObjectStart) {
-                    while (r.Read() && r.TokenType == TokenType.PropertyName) {
-                        var __dk = Encoding.UTF8.GetString(r.KeySpan);
-                        if (r.IsNullLiteral)
-                        {
-                            o.V[__dk] = null;
-                        }
-                        else
-                        {
-                        if (!r.TryGetInt32(out var __dv)) throw new System.FormatException($"Expected an integer at offset {r.BytesConsumed}");
-                        o.V[__dk] = __dv;
-                        }
-                    }
-                } // exits at ObjectEnd
-            }
-            else {
-                // Unknown property — skip its value to avoid infinite loop
-                if (!r.Read()) break;
-            }
-        }
-        return o;
-    } }
-
-file static class S13Yaml_YamlStreaming {
-    internal static ReadStatus DeserializeStreaming(ref YamlReader r, S13Yaml? partial, out 
-S13Yaml? result) {
-        var o = partial ?? new S13Yaml();
-        result = o;
-        if (!r.IsResumed) {
-            r.Mark();
-            if (!r.Read()) return r.NeedsMoreData ? ReadStatus.NeedMoreData : ReadStatus.Success;
-        }
-        while (true) {
-            if (r.TokenType != TokenType.PropertyName) {
-                r.Mark();
-                if (!r.Read()) { result = o; return r.NeedsMoreData ? ReadStatus.NeedMoreData : ReadStatus.Success; }
-                continue;
-            }
-            var k = r.KeySpan;
-            if (TextHelpers.Eq(k, "V"u8)) {
-                o.V ??= new System.Collections.Generic.Dictionary<string, int?>();
-                if (!r.Read()) break; // document ended here
-                if (r.TokenType == TokenType.ObjectStart) {
-                    while (r.Read() && r.TokenType == TokenType.PropertyName) {
-                        var __dk = Encoding.UTF8.GetString(r.KeySpan);
-                        if (r.IsNullLiteral)
-                        {
-                            o.V[__dk] = null;
-                        }
-                        else
-                        {
-                        if (!r.TryGetInt32(out var __dv)) throw new System.FormatException($"Expected an integer at offset {r.BytesConsumed}");
-                        o.V[__dk] = __dv;
-                        }
-                    }
-                } // exits at ObjectEnd
-                if (r.NeedsMoreData) {
-                    r.RewindToMark();
-                    return ReadStatus.NeedMoreData;
-                }
-            }
-            else {
-                r.Mark();
-                if (!r.Read()) { result = o; return r.NeedsMoreData ? ReadStatus.NeedMoreData : ReadStatus.Success; }
-            }
-        }
-        // Reached via a container read that hit the buffer end.
-#pragma warning disable CS0162 // generated: branch shape decides reachability
-        if (r.NeedsMoreData) {
-            r.RewindToMark();
-            return ReadStatus.NeedMoreData;
-        }
-#pragma warning restore CS0162
-        result = o;
-        return ReadStatus.Success;
-    }
+public void Serialize(IBufferWriter<byte> w, S13Yaml v) => Serialize(w, v, null);
+public void Serialize(IBufferWriter<byte> w, S13Yaml v, global::PicoSerDe.Core.SerOptions? options) {
+var __opts = (global::PicoYaml.YamlOptions?)options;
+var yw = new YamlWriter(w, indented: __opts?.Indented ?? false);
+yw.WritePropertyName("V"u8);
+yw.WriteStartMapping();
+foreach (var __kvpHolder in v.V ?? new System.Collections.Generic.Dictionary<string, int?>(0))
+{
+yw.WritePropertyName(__kvpHolder.Key);
+if (__kvpHolder.Value == null) { yw.WriteNull(); continue; }
+var __kvp = System.Collections.Generic.KeyValuePair.Create(__kvpHolder.Key, __kvpHolder.Value.Value);
+yw.WriteNumber(__kvp.Value);
 }
-
+yw.WriteEndMapping();
+} }
+file readonly struct S13Yaml_YD : IDeserializer<S13Yaml> {
+public S13Yaml Deserialize(ReadOnlySpan<byte> d) {
+var r = new YamlReader(d);
+var o = new S13Yaml();
+if (!r.Read()) return o;
+while (true) {
+if (r.TokenType != TokenType.PropertyName) {
+if (!r.Read()) break;
+continue;
+}
+var k = r.KeySpan;
+if (TextHelpers.Eq(k, "V"u8)) {
+o.V ??= new System.Collections.Generic.Dictionary<string, int?>();
+if (!r.Read()) break; // document ended here
+if (r.TokenType == TokenType.ObjectStart) {
+while (r.Read() && r.TokenType == TokenType.PropertyName) {
+var __dk = Encoding.UTF8.GetString(r.KeySpan);
+if (r.IsNullLiteral)
+{
+o.V[__dk] = null;
+}
+else
+{
+if (!r.TryGetInt32(out var __dv)) throw new System.FormatException($"Expected an integer at offset {r.BytesConsumed}");
+o.V[__dk] = __dv;
+}
+}
+} // exits at ObjectEnd
+}
+else {
+// Unknown property — skip its value to avoid infinite loop
+if (!r.Read()) break;
+}
+}
+return o;
+} }
+file static class S13Yaml_YamlStreaming {
+internal static ReadStatus DeserializeStreaming(ref YamlReader r, S13Yaml? partial, out
+S13Yaml? result) {
+var o = partial ?? new S13Yaml();
+result = o;
+if (!r.IsResumed) {
+r.Mark();
+if (!r.Read()) return r.NeedsMoreData ? ReadStatus.NeedMoreData : ReadStatus.Success;
+}
+while (true) {
+if (r.TokenType != TokenType.PropertyName) {
+r.Mark();
+if (!r.Read()) { result = o; return r.NeedsMoreData ? ReadStatus.NeedMoreData : ReadStatus.Success; }
+continue;
+}
+var k = r.KeySpan;
+if (TextHelpers.Eq(k, "V"u8)) {
+o.V ??= new System.Collections.Generic.Dictionary<string, int?>();
+if (!r.Read()) break; // document ended here
+if (r.TokenType == TokenType.ObjectStart) {
+while (r.Read() && r.TokenType == TokenType.PropertyName) {
+var __dk = Encoding.UTF8.GetString(r.KeySpan);
+if (r.IsNullLiteral)
+{
+o.V[__dk] = null;
+}
+else
+{
+if (!r.TryGetInt32(out var __dv)) throw new System.FormatException($"Expected an integer at offset {r.BytesConsumed}");
+o.V[__dk] = __dv;
+}
+}
+} // exits at ObjectEnd
+if (r.NeedsMoreData) {
+r.RewindToMark();
+return ReadStatus.NeedMoreData;
+}
+}
+else {
+r.Mark();
+if (!r.Read()) { result = o; return r.NeedsMoreData ? ReadStatus.NeedMoreData : ReadStatus.Success; }
+}
+}
+// Reached via a container read that hit the buffer end.
+#pragma warning disable CS0162 // generated: branch shape decides reachability
+if (r.NeedsMoreData) {
+r.RewindToMark();
+return ReadStatus.NeedMoreData;
+}
+#pragma warning restore CS0162
+result = o;
+return ReadStatus.Success;
+}
+}
 file static class S13Yaml_YR { [ModuleInitializer] internal static void R() { YamlSerializer.Register<S13Yaml>(new S13Yaml_YS(), new S13Yaml_YD());
 YamlSerializer.RegisterStreaming<S13Yaml>(S13Yaml_YamlStreaming.DeserializeStreaming);
-    } }
+} }

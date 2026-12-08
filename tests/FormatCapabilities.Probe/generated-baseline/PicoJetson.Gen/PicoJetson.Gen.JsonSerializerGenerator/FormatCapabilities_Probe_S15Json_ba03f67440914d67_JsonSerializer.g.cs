@@ -2,314 +2,305 @@
 #nullable enable
 using System; using System.Buffers; using System.Text;
 using PicoSerDe.Core; using PicoJetson;
-
 namespace FormatCapabilities.Probe;
-
-    file static class S15JsonJsonSer
-    {
-        public static void Serialize(IBufferWriter<byte> writer, S15Json value, global::PicoSerDe.Core.SerOptions? options)
-        {
-            var __opts = (global::PicoJetson.JsonOptions?)options;
-            var jw = new JsonWriter(writer, indented: __opts?.Indented ?? false, maxDepth: __opts?.MaxDepth ?? 63, options: __opts);
-            jw.WriteStartObject();
-            var __policy = jw.Options?.PropertyNamingPolicy;
-            if (jw.Options?.DefaultIgnoreCondition != PicoSerDe.Core.PicoIgnoreCondition.WhenWritingDefault
-                || value.F != default)
-            {
-            if (__policy is null)
-                jw.WritePropertyName("F"u8);
-            else
-                jw.WritePropertyName(__policy.ConvertName("F") ?? "F");
-            jw.WriteNumber(value.F);
-            }
-            if (jw.Options?.DefaultIgnoreCondition != PicoSerDe.Core.PicoIgnoreCondition.WhenWritingDefault
-                || value.D != default)
-            {
-            if (__policy is null)
-                jw.WritePropertyName("D"u8);
-            else
-                jw.WritePropertyName(__policy.ConvertName("D") ?? "D");
-            jw.WriteNumber(value.D);
-            }
-            if (jw.Options?.DefaultIgnoreCondition != PicoSerDe.Core.PicoIgnoreCondition.WhenWritingDefault
-                || value.When != default)
-            {
-            if (__policy is null)
-                jw.WritePropertyName("When"u8);
-            else
-                jw.WritePropertyName(__policy.ConvertName("When") ?? "When");
-            global::PicoJetson.TypeIo.WriteFormattable(ref jw, value.When, "O");
-            }
-            if (jw.Options?.DefaultIgnoreCondition != PicoSerDe.Core.PicoIgnoreCondition.WhenWritingDefault
-                || value.Span != default)
-            {
-            if (__policy is null)
-                jw.WritePropertyName("Span"u8);
-            else
-                jw.WritePropertyName(__policy.ConvertName("Span") ?? "Span");
-            global::PicoJetson.TypeIo.WriteFormattable(ref jw, value.Span, "c");
-            }
-            if (jw.Options?.DefaultIgnoreCondition != PicoSerDe.Core.PicoIgnoreCondition.WhenWritingDefault
-                || value.Id != default)
-            {
-            if (__policy is null)
-                jw.WritePropertyName("Id"u8);
-            else
-                jw.WritePropertyName(__policy.ConvertName("Id") ?? "Id");
-            global::PicoJetson.TypeIo.WriteFormattable(ref jw, value.Id, "D");
-            }
-            if (jw.Options?.DefaultIgnoreCondition == PicoSerDe.Core.PicoIgnoreCondition.WhenWritingNull
-                ? value.Day.HasValue
-                : jw.Options?.DefaultIgnoreCondition == PicoSerDe.Core.PicoIgnoreCondition.WhenWritingDefault
-                ? (value.Day.HasValue && value.Day.Value != default)
-                : true)
-            {
-            if (__policy is null)
-                jw.WritePropertyName("Day"u8);
-            else
-                jw.WritePropertyName(__policy.ConvertName("Day") ?? "Day");
-            if (value.Day.HasValue)
-            {
-                jw.WriteNumber((int)value.Day.Value);
-            }
-            else
-                jw.WriteNull();
-            }
-            jw.WriteEndObject();
-        }
-    }
-
-    file static class S15JsonJsonDeserializer
-    {
-        public static S15Json Deserialize(ReadOnlySpan<byte> data, global::PicoSerDe.Core.SerOptions? options)
-        {
-            var __opts = (global::PicoJetson.JsonOptions?)options;
-            var reader = new JsonReader(data, maxDepth: __opts?.MaxDepth ?? 256, options: __opts);
-            try
-            {
-                S15Json? result;
-                var __status = S15JsonStreaming.DeserializeStreaming(ref reader, null, out result);
-                if (__status == ReadStatus.EndOfInput)
-                    throw __PicoJsonCold.Err("Expected a JSON object at offset ", reader.BytesConsumed, " but found " + reader.TokenType + ".");
-                if (__status == ReadStatus.NeedMoreData)
-                    throw new System.FormatException("Unexpected end of stream while parsing.");
-                if (reader.Read()) throw __PicoJsonCold.Err("Unexpected data after the document at offset ", reader.BytesConsumed);
-                return result!;
-            }
-            finally
-            {
-                reader.Dispose();
-            }
-        }
-    }
-
+file static class S15JsonJsonSer
+{
+public static void Serialize(IBufferWriter<byte> writer, S15Json value, global::PicoSerDe.Core.SerOptions? options)
+{
+var __opts = (global::PicoJetson.JsonOptions?)options;
+var jw = new JsonWriter(writer, indented: __opts?.Indented ?? false, maxDepth: __opts?.MaxDepth ?? 63, options: __opts);
+jw.WriteStartObject();
+var __policy = jw.Options?.PropertyNamingPolicy;
+if (jw.Options?.DefaultIgnoreCondition != PicoSerDe.Core.PicoIgnoreCondition.WhenWritingDefault
+|| value.F != default)
+{
+if (__policy is null)
+jw.WritePropertyName("F"u8);
+else
+jw.WritePropertyName(__policy.ConvertName("F") ?? "F");
+jw.WriteNumber(value.F);
+}
+if (jw.Options?.DefaultIgnoreCondition != PicoSerDe.Core.PicoIgnoreCondition.WhenWritingDefault
+|| value.D != default)
+{
+if (__policy is null)
+jw.WritePropertyName("D"u8);
+else
+jw.WritePropertyName(__policy.ConvertName("D") ?? "D");
+jw.WriteNumber(value.D);
+}
+if (jw.Options?.DefaultIgnoreCondition != PicoSerDe.Core.PicoIgnoreCondition.WhenWritingDefault
+|| value.When != default)
+{
+if (__policy is null)
+jw.WritePropertyName("When"u8);
+else
+jw.WritePropertyName(__policy.ConvertName("When") ?? "When");
+global::PicoJetson.TypeIo.WriteFormattable(ref jw, value.When, "O");
+}
+if (jw.Options?.DefaultIgnoreCondition != PicoSerDe.Core.PicoIgnoreCondition.WhenWritingDefault
+|| value.Span != default)
+{
+if (__policy is null)
+jw.WritePropertyName("Span"u8);
+else
+jw.WritePropertyName(__policy.ConvertName("Span") ?? "Span");
+global::PicoJetson.TypeIo.WriteFormattable(ref jw, value.Span, "c");
+}
+if (jw.Options?.DefaultIgnoreCondition != PicoSerDe.Core.PicoIgnoreCondition.WhenWritingDefault
+|| value.Id != default)
+{
+if (__policy is null)
+jw.WritePropertyName("Id"u8);
+else
+jw.WritePropertyName(__policy.ConvertName("Id") ?? "Id");
+global::PicoJetson.TypeIo.WriteFormattable(ref jw, value.Id, "D");
+}
+if (jw.Options?.DefaultIgnoreCondition == PicoSerDe.Core.PicoIgnoreCondition.WhenWritingNull
+? value.Day.HasValue
+: jw.Options?.DefaultIgnoreCondition == PicoSerDe.Core.PicoIgnoreCondition.WhenWritingDefault
+? (value.Day.HasValue && value.Day.Value != default)
+: true)
+{
+if (__policy is null)
+jw.WritePropertyName("Day"u8);
+else
+jw.WritePropertyName(__policy.ConvertName("Day") ?? "Day");
+if (value.Day.HasValue)
+{
+jw.WriteNumber((int)value.Day.Value);
+}
+else
+jw.WriteNull();
+}
+jw.WriteEndObject();
+}
+}
+file static class S15JsonJsonDeserializer
+{
+public static S15Json Deserialize(ReadOnlySpan<byte> data, global::PicoSerDe.Core.SerOptions? options)
+{
+var __opts = (global::PicoJetson.JsonOptions?)options;
+var reader = new JsonReader(data, maxDepth: __opts?.MaxDepth ?? 256, options: __opts);
+try
+{
+S15Json? result;
+var __status = S15JsonStreaming.DeserializeStreaming(ref reader, null, out result);
+if (__status == ReadStatus.EndOfInput)
+throw __PicoJsonCold.Err("Expected a JSON object at offset ", reader.BytesConsumed, " but found " + reader.TokenType + ".");
+if (__status == ReadStatus.NeedMoreData)
+throw new System.FormatException("Unexpected end of stream while parsing.");
+if (reader.Read()) throw __PicoJsonCold.Err("Unexpected data after the document at offset ", reader.BytesConsumed);
+return result!;
+}
+finally
+{
+reader.Dispose();
+}
+}
+}
 file static class S15JsonSerDeRegistration
 {
-    [System.Runtime.CompilerServices.ModuleInitializer]
-    internal static void Register()
-    {
-        global::PicoJetson.JsonSerializer.Register<global::FormatCapabilities.Probe.S15Json>(
-            S15JsonJsonSer.Serialize, S15JsonJsonDeserializer.Deserialize);
-        global::PicoJetson.JsonSerializer.RegisterStreaming<
+[System.Runtime.CompilerServices.ModuleInitializer]
+internal static void Register()
+{
+global::PicoJetson.JsonSerializer.Register<global::FormatCapabilities.Probe.S15Json>(
+S15JsonJsonSer.Serialize, S15JsonJsonDeserializer.Deserialize);
+global::PicoJetson.JsonSerializer.RegisterStreaming<
 global::FormatCapabilities.Probe.S15Json>(S15JsonStreaming.DeserializeStreaming);
-    }
 }
-
+}
 file static class S15JsonStreaming
 {
-    internal static ReadStatus DeserializeStreaming(ref JsonReader reader, S15Json? partial, out S15Json? result)
-    {
-        result = partial ?? new S15Json();
-
-
-        // ReadStart runs on the first invocation only.
-        if (!reader.IsResumed)
-        {
-            if (!reader.Read()) return reader.NeedsMoreData ? ReadStatus.NeedMoreData : reader.TokenType != TokenType.None ? ReadStatus.Success : ReadStatus.EndOfInput;
-            if (reader.TokenType == TokenType.Null) { result = null; return ReadStatus.Success; }
-            if (reader.TokenType != TokenType.ObjectStart) throw __PicoJsonCold.Err("Expected a JSON object at offset ", reader.BytesConsumed, " but found " + reader.TokenType + ".");
-        }
-
-        bool __ci = reader.Options?.PropertyNameCaseInsensitive ?? true;
-        while (true)
-        {
-            long __snap = reader.BytesConsumed;
-            if (!reader.Read()) return reader.NeedsMoreData ? ReadStatus.NeedMoreData : ReadStatus.Success;
-            if (reader.TokenType != TokenType.PropertyName) break;
-            var propNameSpan = reader.GetStringRaw();
-            if (!reader.Read()) return reader.NeedsMoreData ? ReadStatus.NeedMoreData : ReadStatus.EndOfInput;
-            int __mi = -1;
-            switch (propNameSpan.Length)
-            {
-                case 1:
-                    switch (propNameSpan[0])
-                    {
-                        case (byte)'F':
-                            if (propNameSpan.SequenceEqual("F"u8))
-                                __mi = 0;
-                            break;
-                        case (byte)'D':
-                            if (propNameSpan.SequenceEqual("D"u8))
-                                __mi = 1;
-                            break;
-                    }
-                    break;
-                case 2:
-                    if (propNameSpan.SequenceEqual("Id"u8))
-                        __mi = 4;
-                    break;
-                case 3:
-                    if (propNameSpan.SequenceEqual("Day"u8))
-                        __mi = 5;
-                    break;
-                case 4:
-                    switch (propNameSpan[0])
-                    {
-                        case (byte)'W':
-                            if (propNameSpan.SequenceEqual("When"u8))
-                                __mi = 2;
-                            break;
-                        case (byte)'S':
-                            if (propNameSpan.SequenceEqual("Span"u8))
-                                __mi = 3;
-                            break;
-                    }
-                    break;
-            }
-            if (__mi < 0 && __ci)
-            {
-                if (TextHelpers.Eq(propNameSpan, "F"u8))
-                    __mi = 0;
-                else if (TextHelpers.Eq(propNameSpan, "D"u8))
-                    __mi = 1;
-                else if (TextHelpers.Eq(propNameSpan, "When"u8))
-                    __mi = 2;
-                else if (TextHelpers.Eq(propNameSpan, "Span"u8))
-                    __mi = 3;
-                else if (TextHelpers.Eq(propNameSpan, "Id"u8))
-                    __mi = 4;
-                else if (TextHelpers.Eq(propNameSpan, "Day"u8))
-                    __mi = 5;
-            }
-            if (__mi == 0)
-            {
-                if (!reader.TryGetFloat64(out var __floatValue))
-                    throw __PicoJsonCold.Err("Expected a floating-point number value for property \"F\" at offset ", reader.BytesConsumed);
-                result.F = (float)__floatValue;
-            }
-            else if (__mi == 1)
-            {
-                if (reader.TokenType is not (TokenType.String or TokenType.Int32 or TokenType.Int64 or TokenType.Float32 or TokenType.Float64))
-                {
-                    throw __PicoJsonCold.Err("Expected a string or number value for property \"D\" at offset ", reader.BytesConsumed);
-                }
-                var __rawBytes = reader.GetStringRaw();
-                if (!decimal.TryParse(__rawBytes, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var __decimalValue))
-                    throw __PicoJsonCold.Err("Expected a decimal number value for property \"D\" at offset ", reader.BytesConsumed);
-                result.D = __decimalValue;
-            }
-            else if (__mi == 2)
-            {
-                if (reader.TokenType != TokenType.String)
-                {
-                    throw __PicoJsonCold.Err("Expected String value for property \"When\" at offset ", reader.BytesConsumed);
-                }
-                var __rawBytes = reader.GetStringRaw();
-                System.DateTime __dt_When;
-                bool __dtOk_When;
-                if ((__rawBytes.Length == 27 || (__rawBytes.Length == 28 && __rawBytes[27] == (byte)'Z'))
-                    && System.Buffers.Text.Utf8Parser.TryParse(__rawBytes, out __dt_When, out var __dtUsed_When, 'O')
-                    && __dtUsed_When == __rawBytes.Length)
-                    __dtOk_When = true;
-                else if (__rawBytes.Length <= 64)
-                {
-                    System.Span<char> __dtChars_When = stackalloc char[64];
-                    var __dtLen_When = Encoding.UTF8.GetChars(__rawBytes, __dtChars_When);
-                    __dtOk_When = System.DateTime.TryParse(__dtChars_When[..__dtLen_When], System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out __dt_When);
-                }
-                else
-                    __dtOk_When = System.DateTime.TryParse(Encoding.UTF8.GetString(__rawBytes), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out __dt_When);
-                if (!__dtOk_When)
-                    throw __PicoJsonCold.Err("Expected a DateTime value for property \"When\" at offset ", reader.BytesConsumed);
-                result.When = __dt_When;
-            }
-            else if (__mi == 3)
-            {
-                if (reader.TokenType != TokenType.String)
-                {
-                    throw __PicoJsonCold.Err("Expected String value for property \"Span\" at offset ", reader.BytesConsumed);
-                }
-                var __rawBytes = reader.GetStringRaw();
-                var __strValue = Encoding.UTF8.GetString(__rawBytes);
-                if (!System.TimeSpan.TryParse(__strValue, out var __timeSpanValue))
-                    throw __PicoJsonCold.Err("Expected a TimeSpan value for property \"Span\" at offset ", reader.BytesConsumed);
-                result.Span = __timeSpanValue;
-            }
-            else if (__mi == 4)
-            {
-                if (reader.TokenType != TokenType.String)
-                {
-                    throw __PicoJsonCold.Err("Expected String value for property \"Id\" at offset ", reader.BytesConsumed);
-                }
-                var __rawBytes = reader.GetStringRaw();
-                if (!System.Guid.TryParse(__rawBytes, out var __guidValue))
-                    throw __PicoJsonCold.Err("Expected a Guid value for property \"Id\" at offset ", reader.BytesConsumed);
-                result.Id = __guidValue;
-            }
-            else if (__mi == 5)
-            {
-                if (reader.TokenType == TokenType.Null)
-                    result.Day = null;
-                else
-                {
-                    if (reader.TokenType is not (TokenType.String or TokenType.Int32 or TokenType.Int64 or TokenType.Float32 or TokenType.Float64))
-                    {
-                        throw __PicoJsonCold.Err("Expected a string or number value for property \"Day\" at offset ", reader.BytesConsumed);
-                    }
-                    var __rawBytes = reader.GetStringRaw();
-                    global::System.DayOfWeek __enumValue = default;
-                    bool __enumOk_Day;
-                    if (__rawBytes.Length > 0 && __rawBytes[0] != (byte)'-'
-                        && System.Buffers.Text.Utf8Parser.TryParse(__rawBytes, out long __enumNumber, out var __enumUsed_Day)
-                        && __enumUsed_Day == __rawBytes.Length)
-                    {
-                        var __enumCast_Day = unchecked((global::System.DayOfWeek)__enumNumber);
-                        __enumOk_Day = unchecked((long)__enumCast_Day) == __enumNumber;
-                        __enumValue = __enumCast_Day;
-                    }
-                    else
-                        __enumOk_Day = false;
-                    if (!__enumOk_Day)
-                    {
-                        if (__rawBytes.Length <= 64)
-                        {
-                            System.Span<char> __enumChars_Day = stackalloc char[64];
-                            var __enumLen_Day = Encoding.UTF8.GetChars(__rawBytes, __enumChars_Day);
-                            __enumOk_Day = System.Enum.TryParse<global::System.DayOfWeek>(__enumChars_Day[..__enumLen_Day], out __enumValue);
-                        }
-                        else
-                            __enumOk_Day = System.Enum.TryParse<global::System.DayOfWeek>(Encoding.UTF8.GetString(__rawBytes), out __enumValue);
-                    }
-                    if (!__enumOk_Day)
-                        throw __PicoJsonCold.Err("Expected an enum value value for property \"Day\" at offset ", reader.BytesConsumed);
-                    result.Day = __enumValue;
-                }
-            }
-            else if (reader.Options?.UnmappedMemberHandling == PicoJetson.JsonUnmappedMemberHandling.Disallow)
-                throw __PicoJsonCold.Err("Unexpected property '" + Encoding.UTF8.GetString(propNameSpan) + "' at offset ", reader.BytesConsumed);
-            else reader.TrySkip();
-            if (reader.NeedsMoreData) { reader.RewindTo(__snap); return ReadStatus.NeedMoreData; }
-        }
-        return ReadStatus.Success;
-    }
+internal static ReadStatus DeserializeStreaming(ref JsonReader reader, S15Json? partial, out S15Json? result)
+{
+result = partial ?? new S15Json();
+// ReadStart runs on the first invocation only.
+if (!reader.IsResumed)
+{
+if (!reader.Read()) return reader.NeedsMoreData ? ReadStatus.NeedMoreData : reader.TokenType != TokenType.None ? ReadStatus.Success : ReadStatus.EndOfInput;
+if (reader.TokenType == TokenType.Null) { result = null; return ReadStatus.Success; }
+if (reader.TokenType != TokenType.ObjectStart) throw __PicoJsonCold.Err("Expected a JSON object at offset ", reader.BytesConsumed, " but found " + reader.TokenType + ".");
+}
+bool __ci = reader.Options?.PropertyNameCaseInsensitive ?? true;
+while (true)
+{
+long __snap = reader.BytesConsumed;
+if (!reader.Read()) return reader.NeedsMoreData ? ReadStatus.NeedMoreData : ReadStatus.Success;
+if (reader.TokenType != TokenType.PropertyName) break;
+var propNameSpan = reader.GetStringRaw();
+if (!reader.Read()) return reader.NeedsMoreData ? ReadStatus.NeedMoreData : ReadStatus.EndOfInput;
+int __mi = -1;
+switch (propNameSpan.Length)
+{
+case 1:
+switch (propNameSpan[0])
+{
+case (byte)'F':
+if (propNameSpan.SequenceEqual("F"u8))
+__mi = 0;
+break;
+case (byte)'D':
+if (propNameSpan.SequenceEqual("D"u8))
+__mi = 1;
+break;
+}
+break;
+case 2:
+if (propNameSpan.SequenceEqual("Id"u8))
+__mi = 4;
+break;
+case 3:
+if (propNameSpan.SequenceEqual("Day"u8))
+__mi = 5;
+break;
+case 4:
+switch (propNameSpan[0])
+{
+case (byte)'W':
+if (propNameSpan.SequenceEqual("When"u8))
+__mi = 2;
+break;
+case (byte)'S':
+if (propNameSpan.SequenceEqual("Span"u8))
+__mi = 3;
+break;
+}
+break;
+}
+if (__mi < 0 && __ci)
+{
+if (TextHelpers.Eq(propNameSpan, "F"u8))
+__mi = 0;
+else if (TextHelpers.Eq(propNameSpan, "D"u8))
+__mi = 1;
+else if (TextHelpers.Eq(propNameSpan, "When"u8))
+__mi = 2;
+else if (TextHelpers.Eq(propNameSpan, "Span"u8))
+__mi = 3;
+else if (TextHelpers.Eq(propNameSpan, "Id"u8))
+__mi = 4;
+else if (TextHelpers.Eq(propNameSpan, "Day"u8))
+__mi = 5;
+}
+if (__mi == 0)
+{
+if (!reader.TryGetFloat64(out var __floatValue))
+throw __PicoJsonCold.Err("Expected a floating-point number value for property \"F\" at offset ", reader.BytesConsumed);
+result.F = (float)__floatValue;
+}
+else if (__mi == 1)
+{
+if (reader.TokenType is not (TokenType.String or TokenType.Int32 or TokenType.Int64 or TokenType.Float32 or TokenType.Float64))
+{
+throw __PicoJsonCold.Err("Expected a string or number value for property \"D\" at offset ", reader.BytesConsumed);
+}
+var __rawBytes = reader.GetStringRaw();
+if (!decimal.TryParse(__rawBytes, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var __decimalValue))
+throw __PicoJsonCold.Err("Expected a decimal number value for property \"D\" at offset ", reader.BytesConsumed);
+result.D = __decimalValue;
+}
+else if (__mi == 2)
+{
+if (reader.TokenType != TokenType.String)
+{
+throw __PicoJsonCold.Err("Expected String value for property \"When\" at offset ", reader.BytesConsumed);
+}
+var __rawBytes = reader.GetStringRaw();
+System.DateTime __dt_When;
+bool __dtOk_When;
+if ((__rawBytes.Length == 27 || (__rawBytes.Length == 28 && __rawBytes[27] == (byte)'Z'))
+&& System.Buffers.Text.Utf8Parser.TryParse(__rawBytes, out __dt_When, out var __dtUsed_When, 'O')
+&& __dtUsed_When == __rawBytes.Length)
+__dtOk_When = true;
+else if (__rawBytes.Length <= 64)
+{
+System.Span<char> __dtChars_When = stackalloc char[64];
+var __dtLen_When = Encoding.UTF8.GetChars(__rawBytes, __dtChars_When);
+__dtOk_When = System.DateTime.TryParse(__dtChars_When[..__dtLen_When], System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out __dt_When);
+}
+else
+__dtOk_When = System.DateTime.TryParse(Encoding.UTF8.GetString(__rawBytes), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out __dt_When);
+if (!__dtOk_When)
+throw __PicoJsonCold.Err("Expected a DateTime value for property \"When\" at offset ", reader.BytesConsumed);
+result.When = __dt_When;
+}
+else if (__mi == 3)
+{
+if (reader.TokenType != TokenType.String)
+{
+throw __PicoJsonCold.Err("Expected String value for property \"Span\" at offset ", reader.BytesConsumed);
+}
+var __rawBytes = reader.GetStringRaw();
+var __strValue = Encoding.UTF8.GetString(__rawBytes);
+if (!System.TimeSpan.TryParse(__strValue, out var __timeSpanValue))
+throw __PicoJsonCold.Err("Expected a TimeSpan value for property \"Span\" at offset ", reader.BytesConsumed);
+result.Span = __timeSpanValue;
+}
+else if (__mi == 4)
+{
+if (reader.TokenType != TokenType.String)
+{
+throw __PicoJsonCold.Err("Expected String value for property \"Id\" at offset ", reader.BytesConsumed);
+}
+var __rawBytes = reader.GetStringRaw();
+if (!System.Guid.TryParse(__rawBytes, out var __guidValue))
+throw __PicoJsonCold.Err("Expected a Guid value for property \"Id\" at offset ", reader.BytesConsumed);
+result.Id = __guidValue;
+}
+else if (__mi == 5)
+{
+if (reader.TokenType == TokenType.Null)
+result.Day = null;
+else
+{
+if (reader.TokenType is not (TokenType.String or TokenType.Int32 or TokenType.Int64 or TokenType.Float32 or TokenType.Float64))
+{
+throw __PicoJsonCold.Err("Expected a string or number value for property \"Day\" at offset ", reader.BytesConsumed);
+}
+var __rawBytes = reader.GetStringRaw();
+global::System.DayOfWeek __enumValue = default;
+bool __enumOk_Day;
+if (__rawBytes.Length > 0 && __rawBytes[0] != (byte)'-'
+&& System.Buffers.Text.Utf8Parser.TryParse(__rawBytes, out long __enumNumber, out var __enumUsed_Day)
+&& __enumUsed_Day == __rawBytes.Length)
+{
+var __enumCast_Day = unchecked((global::System.DayOfWeek)__enumNumber);
+__enumOk_Day = unchecked((long)__enumCast_Day) == __enumNumber;
+__enumValue = __enumCast_Day;
+}
+else
+__enumOk_Day = false;
+if (!__enumOk_Day)
+{
+if (__rawBytes.Length <= 64)
+{
+System.Span<char> __enumChars_Day = stackalloc char[64];
+var __enumLen_Day = Encoding.UTF8.GetChars(__rawBytes, __enumChars_Day);
+__enumOk_Day = System.Enum.TryParse<global::System.DayOfWeek>(__enumChars_Day[..__enumLen_Day], out __enumValue);
+}
+else
+__enumOk_Day = System.Enum.TryParse<global::System.DayOfWeek>(Encoding.UTF8.GetString(__rawBytes), out __enumValue);
+}
+if (!__enumOk_Day)
+throw __PicoJsonCold.Err("Expected an enum value value for property \"Day\" at offset ", reader.BytesConsumed);
+result.Day = __enumValue;
+}
+}
+else if (reader.Options?.UnmappedMemberHandling == PicoJetson.JsonUnmappedMemberHandling.Disallow)
+throw __PicoJsonCold.Err("Unexpected property '" + Encoding.UTF8.GetString(propNameSpan) + "' at offset ", reader.BytesConsumed);
+else reader.TrySkip();
+if (reader.NeedsMoreData) { reader.RewindTo(__snap); return ReadStatus.NeedMoreData; }
+}
+return ReadStatus.Success;
+}
 }
 file static class __PicoJsonCold
 {
-    [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-    internal static System.FormatException Err(string prefix, long offset) =>
-        new System.FormatException(prefix + offset.ToString());
-
-    [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-    internal static System.FormatException Err(string prefix, long offset, string suffix) =>
-        new System.FormatException(prefix + offset.ToString() + suffix);
+[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+internal static System.FormatException Err(string prefix, long offset) =>
+new System.FormatException(prefix + offset.ToString());
+[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+internal static System.FormatException Err(string prefix, long offset, string suffix) =>
+new System.FormatException(prefix + offset.ToString() + suffix);
 }

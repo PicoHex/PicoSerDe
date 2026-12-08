@@ -3,108 +3,104 @@
 using System; using System.Buffers; using System.Text; using System.Runtime.CompilerServices;
 using System.Collections.Generic; using PicoSerDe.Core; using PicoMsgPack;
 using FormatCapabilities.Probe;
-
 file static class S10MsgpackMsgPackSerializer {
-    public static void Serialize(IBufferWriter<byte> writer, S10Msgpack value, global::PicoSerDe.Core.SerOptions? options) {
-        var mw = new MsgPackWriter(writer, options: ((global::PicoMsgPack.MsgPackOptions?)options));
-        mw.WriteStartObject(1);
-        mw.WriteInt32(0);
-        mw.WriteStartObject(value.V.Count);
-        foreach (var __kv in value.V) {
-            mw.WriteString(__kv.Key);            mw.WriteStartArray(__kv.Value.Count);
-            foreach (var __nl0 in __kv.Value) {
-                mw.WriteInt32(__nl0);
-            }
-            mw.WriteEndArray();
-        }
-        mw.WriteEndObject();
-        mw.WriteEndObject(); _ = mw.Buffer; } }
-
-file static class S10MsgpackMsgPackDeserializer {
-    public static S10Msgpack Deserialize(ReadOnlySpan<byte> data, global::PicoSerDe.Core.SerOptions? options) {
-        var reader = new MsgPackReader(data);
-        var obj = new S10Msgpack();
-        reader.Read(); bool __isMap = reader.TokenType == TokenType.ObjectStart; int __pos = 0;
-        while (reader.Read()) {
-            if (reader.TokenType == TokenType.ObjectEnd || reader.TokenType == TokenType.ArrayEnd) break;
-            int __k;
-            if (__isMap) {
-                if (reader.TokenType != TokenType.Int32 && reader.TokenType != TokenType.Int64 && reader.TokenType != TokenType.UInt8 && reader.TokenType != TokenType.UInt16 && reader.TokenType != TokenType.UInt32 && reader.TokenType != TokenType.UInt64)
-                    throw new System.FormatException($"Map keys must be integers at offset {reader.BytesConsumed}");
-                if (!reader.TryGetInt32(out __k)) throw new System.FormatException($"Map key out of range at offset {reader.BytesConsumed}");
-                reader.Read();
-            } else {
-                __k = __pos;
-            }
-            switch (__k) {
-                case 0:
-                obj.V ??= new Dictionary<string, global::System.Collections.Generic.List<int>>(16);
-                if (reader.TokenType == TokenType.ObjectStart) {
-                    while (reader.Read() && reader.TokenType == TokenType.PropertyName) {
-                        var __dk = Encoding.UTF8.GetString(reader.GetStringRaw()); reader.Read();
-                        var __nl1 = new List<int>(16);
-                        if (reader.TokenType == TokenType.ArrayStart) {
-                            while (reader.Read() && reader.TokenType != TokenType.ArrayEnd) {
-                                if (!reader.TryGetInt32(out var __ev2))
-                                    throw new System.FormatException($"Expected an integer element at offset {reader.BytesConsumed}");
-                                __nl1.Add(__ev2);
-                            } }
-                        obj.V[__dk] =(__nl1);
-                    } }
-                    break;
-                default: if (__isMap) reader.TrySkip(); break; }
-            __pos++;
-        }
-        if (reader.Depth != 0) throw new System.FormatException("Truncated container: unexpected end of input");
-        return obj;
-    } }
-
-file static class S10MsgpackMsgPackStreaming {
-    internal static ReadStatus DeserializeStreaming(ref MsgPackReader reader, out S10Msgpack? result) {
-        result = default;
-        var obj = new S10Msgpack();
-        if (!reader.Read()) return reader.NeedsMoreData ? ReadStatus.NeedMoreData : ReadStatus.EndOfInput;
-        bool __isMap = reader.TokenType == TokenType.ObjectStart; int __pos = 0;
-        while (true) {
-            if (!reader.Read()) return reader.NeedsMoreData ? ReadStatus.NeedMoreData : ReadStatus.EndOfInput;
-            if (reader.TokenType == TokenType.ObjectEnd || reader.TokenType == TokenType.ArrayEnd) break;
-            int __k;
-            if (__isMap) {
-                if (reader.TokenType != TokenType.Int32 && reader.TokenType != TokenType.Int64 && reader.TokenType != TokenType.UInt8 && reader.TokenType != TokenType.UInt16 && reader.TokenType != TokenType.UInt32 && reader.TokenType != TokenType.UInt64)
-                    throw new System.FormatException($"Map keys must be integers at offset {reader.BytesConsumed}");
-                if (!reader.TryGetInt32(out __k)) throw new System.FormatException($"Map key out of range at offset {reader.BytesConsumed}");
-                if (!reader.Read()) return reader.NeedsMoreData ? ReadStatus.NeedMoreData : ReadStatus.EndOfInput;
-            } else {
-                __k = __pos;
-            }
-            switch (__k) {
-                case 0:
-                obj.V ??= new Dictionary<string, global::System.Collections.Generic.List<int>>(16);
-                if (reader.TokenType == TokenType.ObjectStart) {
-                    while (reader.Read() && reader.TokenType == TokenType.PropertyName) {
-                        var __dk = Encoding.UTF8.GetString(reader.GetStringRaw()); reader.Read();
-                        var __nl3 = new List<int>(16);
-                        if (reader.TokenType == TokenType.ArrayStart) {
-                            while (reader.Read() && reader.TokenType != TokenType.ArrayEnd) {
-                                if (!reader.TryGetInt32(out var __ev4))
-                                    throw new System.FormatException($"Expected an integer element at offset {reader.BytesConsumed}");
-                                __nl3.Add(__ev4);
-                            } }
-                        obj.V[__dk] =(__nl3);
-                    } }
-                    break;
-                default: if (__isMap) reader.TrySkip(); break; }
-            __pos++;
-        }
-        if (reader.NeedsMoreData) return ReadStatus.NeedMoreData;
-        if (reader.Depth != 0) throw new System.FormatException("Truncated container: unexpected end of input");
-        result = obj;
-        return ReadStatus.Success;
-    }
+public static void Serialize(IBufferWriter<byte> writer, S10Msgpack value, global::PicoSerDe.Core.SerOptions? options) {
+var mw = new MsgPackWriter(writer, options: ((global::PicoMsgPack.MsgPackOptions?)options));
+mw.WriteStartObject(1);
+mw.WriteInt32(0);
+mw.WriteStartObject(value.V.Count);
+foreach (var __kv in value.V) {
+mw.WriteString(__kv.Key);            mw.WriteStartArray(__kv.Value.Count);
+foreach (var __nl0 in __kv.Value) {
+mw.WriteInt32(__nl0);
 }
-
+mw.WriteEndArray();
+}
+mw.WriteEndObject();
+mw.WriteEndObject(); _ = mw.Buffer; } }
+file static class S10MsgpackMsgPackDeserializer {
+public static S10Msgpack Deserialize(ReadOnlySpan<byte> data, global::PicoSerDe.Core.SerOptions? options) {
+var reader = new MsgPackReader(data);
+var obj = new S10Msgpack();
+reader.Read(); bool __isMap = reader.TokenType == TokenType.ObjectStart; int __pos = 0;
+while (reader.Read()) {
+if (reader.TokenType == TokenType.ObjectEnd || reader.TokenType == TokenType.ArrayEnd) break;
+int __k;
+if (__isMap) {
+if (reader.TokenType != TokenType.Int32 && reader.TokenType != TokenType.Int64 && reader.TokenType != TokenType.UInt8 && reader.TokenType != TokenType.UInt16 && reader.TokenType != TokenType.UInt32 && reader.TokenType != TokenType.UInt64)
+throw new System.FormatException($"Map keys must be integers at offset {reader.BytesConsumed}");
+if (!reader.TryGetInt32(out __k)) throw new System.FormatException($"Map key out of range at offset {reader.BytesConsumed}");
+reader.Read();
+} else {
+__k = __pos;
+}
+switch (__k) {
+case 0:
+obj.V ??= new Dictionary<string, global::System.Collections.Generic.List<int>>(16);
+if (reader.TokenType == TokenType.ObjectStart) {
+while (reader.Read() && reader.TokenType == TokenType.PropertyName) {
+var __dk = Encoding.UTF8.GetString(reader.GetStringRaw()); reader.Read();
+var __nl1 = new List<int>(16);
+if (reader.TokenType == TokenType.ArrayStart) {
+while (reader.Read() && reader.TokenType != TokenType.ArrayEnd) {
+if (!reader.TryGetInt32(out var __ev2))
+throw new System.FormatException($"Expected an integer element at offset {reader.BytesConsumed}");
+__nl1.Add(__ev2);
+} }
+obj.V[__dk] =(__nl1);
+} }
+break;
+default: if (__isMap) reader.TrySkip(); break; }
+__pos++;
+}
+if (reader.Depth != 0) throw new System.FormatException("Truncated container: unexpected end of input");
+return obj;
+} }
+file static class S10MsgpackMsgPackStreaming {
+internal static ReadStatus DeserializeStreaming(ref MsgPackReader reader, out S10Msgpack? result) {
+result = default;
+var obj = new S10Msgpack();
+if (!reader.Read()) return reader.NeedsMoreData ? ReadStatus.NeedMoreData : ReadStatus.EndOfInput;
+bool __isMap = reader.TokenType == TokenType.ObjectStart; int __pos = 0;
+while (true) {
+if (!reader.Read()) return reader.NeedsMoreData ? ReadStatus.NeedMoreData : ReadStatus.EndOfInput;
+if (reader.TokenType == TokenType.ObjectEnd || reader.TokenType == TokenType.ArrayEnd) break;
+int __k;
+if (__isMap) {
+if (reader.TokenType != TokenType.Int32 && reader.TokenType != TokenType.Int64 && reader.TokenType != TokenType.UInt8 && reader.TokenType != TokenType.UInt16 && reader.TokenType != TokenType.UInt32 && reader.TokenType != TokenType.UInt64)
+throw new System.FormatException($"Map keys must be integers at offset {reader.BytesConsumed}");
+if (!reader.TryGetInt32(out __k)) throw new System.FormatException($"Map key out of range at offset {reader.BytesConsumed}");
+if (!reader.Read()) return reader.NeedsMoreData ? ReadStatus.NeedMoreData : ReadStatus.EndOfInput;
+} else {
+__k = __pos;
+}
+switch (__k) {
+case 0:
+obj.V ??= new Dictionary<string, global::System.Collections.Generic.List<int>>(16);
+if (reader.TokenType == TokenType.ObjectStart) {
+while (reader.Read() && reader.TokenType == TokenType.PropertyName) {
+var __dk = Encoding.UTF8.GetString(reader.GetStringRaw()); reader.Read();
+var __nl3 = new List<int>(16);
+if (reader.TokenType == TokenType.ArrayStart) {
+while (reader.Read() && reader.TokenType != TokenType.ArrayEnd) {
+if (!reader.TryGetInt32(out var __ev4))
+throw new System.FormatException($"Expected an integer element at offset {reader.BytesConsumed}");
+__nl3.Add(__ev4);
+} }
+obj.V[__dk] =(__nl3);
+} }
+break;
+default: if (__isMap) reader.TrySkip(); break; }
+__pos++;
+}
+if (reader.NeedsMoreData) return ReadStatus.NeedMoreData;
+if (reader.Depth != 0) throw new System.FormatException("Truncated container: unexpected end of input");
+result = obj;
+return ReadStatus.Success;
+}
+}
 file static class S10Msgpack__Reg {
-    [ModuleInitializer] internal static void Register() {
-        MsgPackSerializer.Register<S10Msgpack>(S10MsgpackMsgPackSerializer.Serialize, S10MsgpackMsgPackDeserializer.Deserialize);
-        MsgPackSerializer.RegisterStreaming<S10Msgpack>(S10MsgpackMsgPackStreaming.DeserializeStreaming);
-    } }
+[ModuleInitializer] internal static void Register() {
+MsgPackSerializer.Register<S10Msgpack>(S10MsgpackMsgPackSerializer.Serialize, S10MsgpackMsgPackDeserializer.Deserialize);
+MsgPackSerializer.RegisterStreaming<S10Msgpack>(S10MsgpackMsgPackStreaming.DeserializeStreaming);
+} }

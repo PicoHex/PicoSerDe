@@ -3,69 +3,68 @@
 using System; using System.Buffers; using System.Text;
 using PicoSerDe.Core; using PicoToml;
 namespace FormatCapabilities.Probe;
-
 internal static class FormatCapabilities_Probe_S11bTomlPartner_0c7cd577fdc408d9TomlInner {
-    internal static void Serialize(TomlWriter tw, FormatCapabilities.Probe.S11bTomlPartner value) {
-        if (value.A != null && global::PicoToml.TomlSerializer.HasCustomSerializer<global::FormatCapabilities.Probe.S11bToml>())
-        {
-            var __rcbA = new System.Buffers.ArrayBufferWriter<byte>();
-            global::PicoToml.TomlSerializer.SerializeCustom<global::FormatCapabilities.Probe.S11bToml>(__rcbA, value.A);
-            tw.WriteKeyValue("A"u8, System.Text.Encoding.UTF8.GetString(__rcbA.WrittenSpan));
-        }
-        tw.WriteKeyValue("N"u8, value.N);
-        if (!global::PicoToml.TomlSerializer.HasCustomSerializer<global::FormatCapabilities.Probe.S11bToml>())
-        {
-        if (value.A != null)
-        {
-            tw.WriteNestedTable("A"u8);
-            global::FormatCapabilities.Probe.FormatCapabilities_Probe_S11bToml_30c7acbbe153f8a5TomlInner.Serialize(tw, value.A);
-            tw.EndTable();
-        }
-        }
-    }
-    internal static FormatCapabilities.Probe.S11bTomlPartner Deserialize(ref TomlReader r) {
-        var o = new FormatCapabilities.Probe.S11bTomlPartner();
-        var __section = r.TablePath.ToArray();
-        r.Read();
-        while (true) {
-            if (r.TokenType == TokenType.PropertyName) {
-                var k = r.KeySpan;
-                if (TextHelpers.Eq(k, "A"u8)) {
-                    o.A = global::FormatCapabilities.Probe.FormatCapabilities_Probe_S11bToml_30c7acbbe153f8a5TomlInner.Deserialize(ref r);
-                }
-                else if (TextHelpers.Eq(k, "N"u8)) {
-                    if (r.IsNullLiteral)
-                    {
-                        throw new System.FormatException($"null value for non-nullable member N");
-                    }
-                    else
-                    {
-                    if (!r.TryGetInt32(out var __v)) throw new System.FormatException($"Expected an integer at offset {r.BytesConsumed}");
-                    o.N = __v;
-                    }
-                }
-                if (!r.Read()) break;
-                continue;
-            }
-            if (r.TokenType == TokenType.ObjectStart) {
-                if (TextHelpers.Eq(r.TablePath, __section)) {
-                    if (!r.Read()) break; // dotted key re-opening this table
-                    continue;
-                }
-                var __childPos = r.BytesConsumed;
-                if (r.TablePath.Length > __section.Length + 1
-                    && r.TablePath[__section.Length] == (byte)'.'
-                    && MemoryExtensions.SequenceEqual(r.TablePath.Slice(0, __section.Length), __section)) {
-                    var __child = r.TablePath.Slice(__section.Length + 1);
-                    if (TextHelpers.Eq(__child, "A"u8)) {
-                        o.A = global::FormatCapabilities.Probe.FormatCapabilities_Probe_S11bToml_30c7acbbe153f8a5TomlInner.Deserialize(ref r);
-                    }
-                    if (r.TokenType == TokenType.ObjectStart && r.BytesConsumed == __childPos) break;
-                    continue;
-                }
-            }
-            break;
-        }
-        return o;
-    }
+internal static void Serialize(TomlWriter tw, FormatCapabilities.Probe.S11bTomlPartner value) {
+if (value.A != null && global::PicoToml.TomlSerializer.HasCustomSerializer<global::FormatCapabilities.Probe.S11bToml>())
+{
+var __rcbA = new System.Buffers.ArrayBufferWriter<byte>();
+global::PicoToml.TomlSerializer.SerializeCustom<global::FormatCapabilities.Probe.S11bToml>(__rcbA, value.A);
+tw.WriteKeyValue("A"u8, System.Text.Encoding.UTF8.GetString(__rcbA.WrittenSpan));
+}
+tw.WriteKeyValue("N"u8, value.N);
+if (!global::PicoToml.TomlSerializer.HasCustomSerializer<global::FormatCapabilities.Probe.S11bToml>())
+{
+if (value.A != null)
+{
+tw.WriteNestedTable("A"u8);
+global::FormatCapabilities.Probe.FormatCapabilities_Probe_S11bToml_30c7acbbe153f8a5TomlInner.Serialize(tw, value.A);
+tw.EndTable();
+}
+}
+}
+internal static FormatCapabilities.Probe.S11bTomlPartner Deserialize(ref TomlReader r) {
+var o = new FormatCapabilities.Probe.S11bTomlPartner();
+var __section = r.TablePath.ToArray();
+r.Read();
+while (true) {
+if (r.TokenType == TokenType.PropertyName) {
+var k = r.KeySpan;
+if (TextHelpers.Eq(k, "A"u8)) {
+o.A = global::FormatCapabilities.Probe.FormatCapabilities_Probe_S11bToml_30c7acbbe153f8a5TomlInner.Deserialize(ref r);
+}
+else if (TextHelpers.Eq(k, "N"u8)) {
+if (r.IsNullLiteral)
+{
+throw new System.FormatException($"null value for non-nullable member N");
+}
+else
+{
+if (!r.TryGetInt32(out var __v)) throw new System.FormatException($"Expected an integer at offset {r.BytesConsumed}");
+o.N = __v;
+}
+}
+if (!r.Read()) break;
+continue;
+}
+if (r.TokenType == TokenType.ObjectStart) {
+if (TextHelpers.Eq(r.TablePath, __section)) {
+if (!r.Read()) break; // dotted key re-opening this table
+continue;
+}
+var __childPos = r.BytesConsumed;
+if (r.TablePath.Length > __section.Length + 1
+&& r.TablePath[__section.Length] == (byte)'.'
+&& MemoryExtensions.SequenceEqual(r.TablePath.Slice(0, __section.Length), __section)) {
+var __child = r.TablePath.Slice(__section.Length + 1);
+if (TextHelpers.Eq(__child, "A"u8)) {
+o.A = global::FormatCapabilities.Probe.FormatCapabilities_Probe_S11bToml_30c7acbbe153f8a5TomlInner.Deserialize(ref r);
+}
+if (r.TokenType == TokenType.ObjectStart && r.BytesConsumed == __childPos) break;
+continue;
+}
+}
+break;
+}
+return o;
+}
 }

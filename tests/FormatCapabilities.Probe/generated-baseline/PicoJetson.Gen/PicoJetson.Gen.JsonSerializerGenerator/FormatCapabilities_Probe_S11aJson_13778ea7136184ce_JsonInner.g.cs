@@ -2,109 +2,105 @@
 #nullable enable
 using System; using System.Buffers; using System.Text;
 using PicoSerDe.Core; using PicoJetson;
-
 namespace __PicoSerDe_FormatCapabilities_Probe;
 using FormatCapabilities.Probe;
-
 internal static class FormatCapabilities_Probe_S11aJson_13778ea7136184ceJsonInner
 {
-    internal static void Serialize(ref JsonWriter jw, FormatCapabilities.Probe.S11aJson value)
-    {
-        jw.WriteStartObject();
-        if (jw.Options?.DefaultIgnoreCondition != PicoSerDe.Core.PicoIgnoreCondition.WhenWritingDefault
-            || value.Value != default)
-        {
-        jw.WritePropertyName("Value"u8);
-        jw.WriteNumber(value.Value);
-        }
-        if (jw.Options?.DefaultIgnoreCondition == PicoSerDe.Core.PicoIgnoreCondition.WhenWritingNull
-            ? value.Child != null
-            : jw.Options?.DefaultIgnoreCondition == PicoSerDe.Core.PicoIgnoreCondition.WhenWritingDefault
-            ? value.Child != null
-            : true)
-        {
-        jw.WritePropertyName("Child"u8);
-        if (value.Child != null)
-        {
-            if (value.Child == null) jw.WriteNull();
-            else if (global::PicoJetson.JsonSerializer.HasCustomSerializer<global::FormatCapabilities.Probe.S11aJson>())
-            {
-                global::PicoJetson.JsonSerializer.SerializeCustom<global::FormatCapabilities.Probe.S11aJson>(jw.Buffer, value.Child, jw.Options);
-                jw.NotifyRawValueWritten();
-            }
-            else
-                __PicoSerDe_FormatCapabilities_Probe.FormatCapabilities_Probe_S11aJson_13778ea7136184ceJsonInner.Serialize(ref jw, value.Child);
-        }
-        else
-            jw.WriteNull();
-        }
-        jw.WriteEndObject();
-    }
-
-    internal static FormatCapabilities.Probe.S11aJson Deserialize(ref JsonReader reader)
-    {
-        var obj = new FormatCapabilities.Probe.S11aJson();
-        if (!reader.IsResumed && reader.TokenType != TokenType.ObjectStart) throw __PicoJsonCold.Err("Expected a JSON object at offset ", reader.BytesConsumed, " but found " + reader.TokenType + ".");
-        bool __ci = reader.Options?.PropertyNameCaseInsensitive ?? true;
-        while (reader.Read() && reader.TokenType == TokenType.PropertyName)
-        {
-            var __n = reader.GetStringRaw();
-            if (!reader.Read() && reader.NeedsMoreData) break;
-            int __mi = -1;
-            switch (__n.Length)
-            {
-                case 5:
-                    switch (__n[0])
-                    {
-                        case (byte)'V':
-                            if (__n.SequenceEqual("Value"u8))
-                                __mi = 0;
-                            break;
-                        case (byte)'C':
-                            if (__n.SequenceEqual("Child"u8))
-                                __mi = 1;
-                            break;
-                    }
-                    break;
-            }
-            if (__mi < 0 && __ci)
-            {
-                if (TextHelpers.Eq(__n, "Value"u8))
-                    __mi = 0;
-                else if (TextHelpers.Eq(__n, "Child"u8))
-                    __mi = 1;
-            }
-            if (__mi == 0)
-            {
-                if (!reader.TryGetInt32(out var __intValue))
-                {
-                    if (!reader.TryGetInt64(out var __lv))
-                        throw __PicoJsonCold.Err("Expected an integer value for property \"Value\" at offset ", reader.BytesConsumed);
-                    __intValue = checked((int)__lv);
-                }
-                obj.Value = __intValue;
-            }
-            else if (__mi == 1)
-            {
-                if (reader.TokenType == TokenType.Null)
-                    obj.Child = null;
-                else
-                    obj.Child = __PicoSerDe_FormatCapabilities_Probe.FormatCapabilities_Probe_S11aJson_13778ea7136184ceJsonInner.Deserialize(ref reader);
-            }
-            else if (reader.Options?.UnmappedMemberHandling == PicoJetson.JsonUnmappedMemberHandling.Disallow)
-                throw __PicoJsonCold.Err("Unexpected property '" + Encoding.UTF8.GetString(__n) + "' at offset ", reader.BytesConsumed);
-            else reader.TrySkip();
-        }
-        return obj;
-    }
+internal static void Serialize(ref JsonWriter jw, FormatCapabilities.Probe.S11aJson value)
+{
+jw.WriteStartObject();
+if (jw.Options?.DefaultIgnoreCondition != PicoSerDe.Core.PicoIgnoreCondition.WhenWritingDefault
+|| value.Value != default)
+{
+jw.WritePropertyName("Value"u8);
+jw.WriteNumber(value.Value);
+}
+if (jw.Options?.DefaultIgnoreCondition == PicoSerDe.Core.PicoIgnoreCondition.WhenWritingNull
+? value.Child != null
+: jw.Options?.DefaultIgnoreCondition == PicoSerDe.Core.PicoIgnoreCondition.WhenWritingDefault
+? value.Child != null
+: true)
+{
+jw.WritePropertyName("Child"u8);
+if (value.Child != null)
+{
+if (value.Child == null) jw.WriteNull();
+else if (global::PicoJetson.JsonSerializer.HasCustomSerializer<global::FormatCapabilities.Probe.S11aJson>())
+{
+global::PicoJetson.JsonSerializer.SerializeCustom<global::FormatCapabilities.Probe.S11aJson>(jw.Buffer, value.Child, jw.Options);
+jw.NotifyRawValueWritten();
+}
+else
+__PicoSerDe_FormatCapabilities_Probe.FormatCapabilities_Probe_S11aJson_13778ea7136184ceJsonInner.Serialize(ref jw, value.Child);
+}
+else
+jw.WriteNull();
+}
+jw.WriteEndObject();
+}
+internal static FormatCapabilities.Probe.S11aJson Deserialize(ref JsonReader reader)
+{
+var obj = new FormatCapabilities.Probe.S11aJson();
+if (!reader.IsResumed && reader.TokenType != TokenType.ObjectStart) throw __PicoJsonCold.Err("Expected a JSON object at offset ", reader.BytesConsumed, " but found " + reader.TokenType + ".");
+bool __ci = reader.Options?.PropertyNameCaseInsensitive ?? true;
+while (reader.Read() && reader.TokenType == TokenType.PropertyName)
+{
+var __n = reader.GetStringRaw();
+if (!reader.Read() && reader.NeedsMoreData) break;
+int __mi = -1;
+switch (__n.Length)
+{
+case 5:
+switch (__n[0])
+{
+case (byte)'V':
+if (__n.SequenceEqual("Value"u8))
+__mi = 0;
+break;
+case (byte)'C':
+if (__n.SequenceEqual("Child"u8))
+__mi = 1;
+break;
+}
+break;
+}
+if (__mi < 0 && __ci)
+{
+if (TextHelpers.Eq(__n, "Value"u8))
+__mi = 0;
+else if (TextHelpers.Eq(__n, "Child"u8))
+__mi = 1;
+}
+if (__mi == 0)
+{
+if (!reader.TryGetInt32(out var __intValue))
+{
+if (!reader.TryGetInt64(out var __lv))
+throw __PicoJsonCold.Err("Expected an integer value for property \"Value\" at offset ", reader.BytesConsumed);
+__intValue = checked((int)__lv);
+}
+obj.Value = __intValue;
+}
+else if (__mi == 1)
+{
+if (reader.TokenType == TokenType.Null)
+obj.Child = null;
+else
+obj.Child = __PicoSerDe_FormatCapabilities_Probe.FormatCapabilities_Probe_S11aJson_13778ea7136184ceJsonInner.Deserialize(ref reader);
+}
+else if (reader.Options?.UnmappedMemberHandling == PicoJetson.JsonUnmappedMemberHandling.Disallow)
+throw __PicoJsonCold.Err("Unexpected property '" + Encoding.UTF8.GetString(__n) + "' at offset ", reader.BytesConsumed);
+else reader.TrySkip();
+}
+return obj;
+}
 }
 file static class __PicoJsonCold
 {
-    [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-    internal static System.FormatException Err(string prefix, long offset) =>
-        new System.FormatException(prefix + offset.ToString());
-
-    [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-    internal static System.FormatException Err(string prefix, long offset, string suffix) =>
-        new System.FormatException(prefix + offset.ToString() + suffix);
+[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+internal static System.FormatException Err(string prefix, long offset) =>
+new System.FormatException(prefix + offset.ToString());
+[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+internal static System.FormatException Err(string prefix, long offset, string suffix) =>
+new System.FormatException(prefix + offset.ToString() + suffix);
 }

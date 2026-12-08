@@ -99,5 +99,10 @@
          project (which already loads Microsoft.CodeAnalysis for the in-proc generator
          tests) needs nothing else. -->
     <Compile Include="..\..\shared\Gen\RecursionClassifier.cs" Link="Gen\RecursionClassifier.cs" />
+    <!-- The emitted-source compaction, from the SAME source the five generators link: the
+         tests must drive the transform the generators actually run, not a copy of it. Its
+         contract (literals are data, line endings are preserved, compaction is idempotent)
+         is pinned by SourceCompactionTests. -->
+    <Compile Include="..\..\shared\Gen\SourceCompaction.cs" Link="Gen\SourceCompaction.cs" />
   </ItemGroup>
 </Project>
