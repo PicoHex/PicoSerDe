@@ -86,6 +86,13 @@ format has the same shape — `TomlSerializer`/`YamlSerializer`/`IniSerializer` 
 `Serialize<T>` and read a `ReadOnlySpan<byte>` in `Deserialize<T>`, while `MsgPackSerializer` writes
 `byte[]`. Each runtime package embeds its own generator: one `PackageReference` is the install.
 
+**Target framework: `net11.0`.** `v2026.18.0` ended the `net10.0` asset (`v2026.14.2`–`v2026.17.0`
+shipped both). The pair was identical by construction - there is no `#if NET` anywhere in the sources -
+so the second asset changed nothing for a caller and cost a second assembly per package. A project
+still on `net10.0` gets `NU1202` from `2026.18.0` onward and must stay on `v2026.17.0`, which takes no
+further fixes. The generators stay `netstandard2.0` on purpose: an SDK 10 build has to be able to load
+them, and a `net11.0`-only generator fails to load with `CS9057`.
+
 ---
 
 ## Performance
