@@ -100,7 +100,17 @@ public sealed class IniSerializerGenerator : IIncrementalGenerator
 
         // Merge all pipelines into one output
         var all = GenPipeline.Merge(usageDriven, attrDriven, formatAttr, shorthandAttr, poly);
-        GenPipeline.RegisterTypesOutput(context, all, Config.FormatTag, GenerateAll);
+        // Assembly-scoped, exactly like JSON: a helper type is `internal`, and `internal` is
+        // not invisible to a consumer the library grants InternalsVisibleTo — the two
+        // assemblies would then declare the same helper name and the compiler would pick one
+        // silently (CS0436).
+        GenPipeline.RegisterAssemblyScopedTypesOutput(
+            context,
+            all,
+            asmName,
+            Config.FormatTag,
+            GenerateAll
+        );
     }
 
     // ── Candidate detection ──

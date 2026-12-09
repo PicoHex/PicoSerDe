@@ -2,7 +2,7 @@
 #nullable enable
 using System; using System.Buffers; using System.Text; using System.Runtime.CompilerServices;
 using System.Collections.Generic; using PicoSerDe.Core; using PicoMsgPack;
-namespace FormatCapabilities.Probe;
+namespace __PicoSerDe_FormatCapabilities_Probe;
 internal static class FormatCapabilities_Probe_S11bMsgpack_b84dd7056be5654bMsgPackInner
 {
 internal static void Serialize(ref MsgPackWriter mw, FormatCapabilities.Probe.S11bMsgpack v)
@@ -32,7 +32,7 @@ if (!__sk3) {
 mw.WriteInt32(1);
 if (v.B.A != null) {
 if (v.B.A == null) mw.WriteNull();
-else global::FormatCapabilities.Probe.FormatCapabilities_Probe_S11bMsgpack_b84dd7056be5654bMsgPackInner.Serialize(ref mw, v.B.A);
+else __PicoSerDe_FormatCapabilities_Probe.FormatCapabilities_Probe_S11bMsgpack_b84dd7056be5654bMsgPackInner.Serialize(ref mw, v.B.A);
 } else mw.WriteNull();
 }
 mw.WriteEndObject(); }
@@ -83,7 +83,7 @@ break;
 case 1:
 if (reader.TokenType == TokenType.Null)
 __o4.A = null;
-else __o4.A = global::FormatCapabilities.Probe.FormatCapabilities_Probe_S11bMsgpack_b84dd7056be5654bMsgPackInner.Deserialize(ref reader);
+else __o4.A = __PicoSerDe_FormatCapabilities_Probe.FormatCapabilities_Probe_S11bMsgpack_b84dd7056be5654bMsgPackInner.Deserialize(ref reader);
 break;
 default: if (__isMap) reader.TrySkip(); break; }
 __np4++;

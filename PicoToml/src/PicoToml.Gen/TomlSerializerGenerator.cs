@@ -97,7 +97,17 @@ public sealed class TomlSerializerGenerator : IIncrementalGenerator
 
         // Merge all pipelines into one output
         var all = GenPipeline.Merge(usageDriven, attrDriven, formatAttr, shorthandAttr, poly);
-        GenPipeline.RegisterTypesOutput(context, all, Config.FormatTag, GenerateAll);
+        // Assembly-scoped, exactly like JSON: a helper type is `internal`, and `internal` is
+        // not invisible to a consumer the library grants InternalsVisibleTo — the two
+        // assemblies would then declare the same helper name and the compiler would pick one
+        // silently (CS0436).
+        GenPipeline.RegisterAssemblyScopedTypesOutput(
+            context,
+            all,
+            asmName,
+            Config.FormatTag,
+            GenerateAll
+        );
     }
 
     private static TypeInfo? Transform(GeneratorSyntaxContext ctx)
@@ -367,11 +377,10 @@ public sealed class TomlSerializerGenerator : IIncrementalGenerator
         s.AppendLine("#nullable enable");
         s.AppendLine("using System; using System.Buffers; using System.Text;");
         s.AppendLine("using PicoSerDe.Core; using PicoToml;");
-        var lastDot = clean.LastIndexOf('.');
-        if (lastDot > 0)
+        if (PicoSerDe.Gen.GenInfrastructure.HelperNamespace(clean) is { } __ns)
         {
             s.Append("namespace ");
-            s.Append(clean.Substring(0, lastDot));
+            s.Append(__ns);
             s.AppendLine(";");
         }
         s.AppendLine();
@@ -469,11 +478,10 @@ public sealed class TomlSerializerGenerator : IIncrementalGenerator
         s.AppendLine("#nullable enable");
         s.AppendLine("using System; using System.Buffers; using System.Text;");
         s.AppendLine("using PicoSerDe.Core; using PicoToml;");
-        var lastDot = clean.LastIndexOf('.');
-        if (!clean.Contains('<') && lastDot > 0)
+        if (PicoSerDe.Gen.GenInfrastructure.HelperNamespace(clean) is { } __ns)
         {
             s.Append("namespace ");
-            s.Append(clean.Substring(0, lastDot));
+            s.Append(__ns);
             s.AppendLine(";");
         }
         s.AppendLine();
@@ -4169,11 +4177,10 @@ public sealed class TomlSerializerGenerator : IIncrementalGenerator
         s.AppendLine("#nullable enable");
         s.AppendLine("using System; using System.Buffers; using System.Text;");
         s.AppendLine("using PicoSerDe.Core; using PicoToml;");
-        var lastDot = clean.LastIndexOf('.');
-        if (!clean.Contains('<') && lastDot > 0)
+        if (PicoSerDe.Gen.GenInfrastructure.HelperNamespace(clean) is { } __ns)
         {
             s.Append("namespace ");
-            s.Append(clean.Substring(0, lastDot));
+            s.Append(__ns);
             s.AppendLine(";");
         }
         s.AppendLine();

@@ -16,7 +16,7 @@ tw.WriteStartArray(""u8);
 foreach (var __item1 in __item)
 {
 tw.WriteStartInlineTableValue();
-global::FormatCapabilities.Probe.FormatCapabilities_Probe_ProbeDto_3ef273a25f945351TomlInner.Serialize(tw, __item1);
+__PicoSerDe_FormatCapabilities_Probe.FormatCapabilities_Probe_ProbeDto_3ef273a25f945351TomlInner.Serialize(tw, __item1);
 tw.WriteEndInlineTable();
 }
 tw.WriteEndArray();

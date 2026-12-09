@@ -1400,6 +1400,33 @@ internal static class GenInfrastructure
         }
     }
 
+    /// <summary>
+    /// The namespace a generated helper FILE must declare for <paramref name="typeFullName"/> —
+    /// the declaration half of <see cref="InnerClassName"/>, and a rule the two halves cannot be
+    /// allowed to disagree about: a file that declares the class somewhere other than the namespace
+    /// <see cref="InnerClassName"/> names is CS0246 at every call site, and nothing in the emitted
+    /// text says why.
+    /// <para>
+    /// Three answers, in this order. A GENERIC type name (it contains <c>'&lt;'</c>) puts the helper
+    /// at global scope, so there is no namespace to declare — <see cref="InnerClassName"/> spells
+    /// those <c>global::</c>. With an assembly prefix set, EVERY helper lives directly under that one
+    /// flat namespace (<c>__PicoSerDe_&lt;asm&gt;</c>), which is what stops a library and a consumer
+    /// that grants <c>InternalsVisibleTo</c> from declaring the same internal type twice (CS0436:
+    /// a warning, and the compiler silently prefers one copy). Otherwise the helper lives in the
+    /// type's own namespace. <c>null</c> means "declare no namespace", never "the global namespace"
+    /// spelled another way.
+    /// </para>
+    /// </summary>
+    public static string? HelperNamespace(string typeFullName)
+    {
+        if (typeFullName.Contains('<'))
+            return null;
+        if (AssemblyPrefix is not null)
+            return AssemblyPrefix;
+        var lastDot = typeFullName.LastIndexOf('.');
+        return lastDot > 0 ? typeFullName.Substring(0, lastDot) : null;
+    }
+
     public static string InnerClassName(string suffix, string typeFullName)
     {
         // For generic type names (containing '<'), emit at global scope.
@@ -1407,16 +1434,12 @@ internal static class GenInfrastructure
             return $"global::{UniqueName(typeFullName)}{suffix}";
 
         var safeName = UniqueName(typeFullName);
-        // With an assembly prefix, the inner class lives directly under the
-        // prefix namespace (flat). Without one, it lives in the type's own
-        // namespace — the legacy layout still emitted by the non-JSON
-        // generators, whose helper files declare the type's namespace.
-        if (AssemblyPrefix is not null)
-            return $"{AssemblyPrefix}.{safeName}{suffix}";
-        var lastDot = typeFullName.LastIndexOf('.');
-        if (lastDot <= 0)
-            return $"{safeName}{suffix}";
-        return $"{typeFullName.Substring(0, lastDot)}.{safeName}{suffix}";
+        // The namespace comes from HelperNamespace, which is also what every helper FILE declares.
+        // With an assembly prefix the inner class lives directly under the prefix namespace (flat),
+        // without one in the type's own namespace. ONE function decides both halves: "move the
+        // declaration" is exactly the edit that would otherwise be made on one side only.
+        var ns = HelperNamespace(typeFullName);
+        return ns is null ? $"{safeName}{suffix}" : $"{ns}.{safeName}{suffix}";
     }
 
     /// <summary>
@@ -2010,7 +2033,10 @@ internal static class GenInfrastructure
             return ti.Value with { CtorParams = ctorParams!.Value };
 
         return UnconstructibleReason(type) is { } reason
-            ? ti.Value with { UnconstructibleReason = reason }
+            ? ti.Value with
+            {
+                UnconstructibleReason = reason,
+            }
             : ti.Value;
     }
 

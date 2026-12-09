@@ -2,7 +2,7 @@
 #nullable enable
 using System; using System.Buffers; using System.Text;
 using PicoSerDe.Core; using PicoToml;
-namespace FormatCapabilities.Probe;
+namespace __PicoSerDe_FormatCapabilities_Probe;
 internal static class FormatCapabilities_Probe_ProbeDto_3ef273a25f945351TomlInner {
 internal static void Serialize(TomlWriter tw, FormatCapabilities.Probe.ProbeDto value) {
 tw.WriteKeyValue("D"u8, value.D.ToString(System.Globalization.CultureInfo.InvariantCulture));

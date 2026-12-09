@@ -22,7 +22,7 @@ yw.WriteString(__rcb.WrittenSpan);
 }
 else
 {
-global::FormatCapabilities.Probe.FormatCapabilities_Probe_S11bYamlPartner_bd1cb1bf8e810b18YamlInner.Serialize(yw, v.B);
+__PicoSerDe_FormatCapabilities_Probe.FormatCapabilities_Probe_S11bYamlPartner_bd1cb1bf8e810b18YamlInner.Serialize(yw, v.B);
 }
 }
 } }
@@ -49,7 +49,7 @@ o.Name = Encoding.UTF8.GetString(r.ValueSpan);
 if (!r.Read()) break;
 }
 else if (TextHelpers.Eq(k, "B"u8)) {
-o.B = global::FormatCapabilities.Probe.FormatCapabilities_Probe_S11bYamlPartner_bd1cb1bf8e810b18YamlInner.Deserialize(ref r);
+o.B = __PicoSerDe_FormatCapabilities_Probe.FormatCapabilities_Probe_S11bYamlPartner_bd1cb1bf8e810b18YamlInner.Deserialize(ref r);
 if (r.TokenType == TokenType.None) break; // document ended here
 }
 else {
@@ -91,7 +91,7 @@ return ReadStatus.NeedMoreData;
 }
 }
 else if (TextHelpers.Eq(k, "B"u8)) {
-o.B = global::FormatCapabilities.Probe.FormatCapabilities_Probe_S11bYamlPartner_bd1cb1bf8e810b18YamlInner.Deserialize(ref r);
+o.B = __PicoSerDe_FormatCapabilities_Probe.FormatCapabilities_Probe_S11bYamlPartner_bd1cb1bf8e810b18YamlInner.Deserialize(ref r);
 if (r.TokenType == TokenType.None) break; // document ended here
 if (r.NeedsMoreData) {
 r.RewindToMark();

@@ -15,7 +15,7 @@ else {
 if (global::PicoMsgPack.MsgPackSerializer.HasCustomSerializer<global::FormatCapabilities.Probe.ProbeDto>())
 global::PicoMsgPack.MsgPackSerializer.SerializeCustom<global::FormatCapabilities.Probe.ProbeDto>(mw.Buffer, __i);
 else
-global::FormatCapabilities.Probe.FormatCapabilities_Probe_ProbeDto_3ef273a25f945351MsgPackInner.Serialize(ref mw, __i);
+__PicoSerDe_FormatCapabilities_Probe.FormatCapabilities_Probe_ProbeDto_3ef273a25f945351MsgPackInner.Serialize(ref mw, __i);
 }
 }
 mw.WriteEndArray();
@@ -44,7 +44,7 @@ while (reader.Read() && reader.TokenType != TokenType.ArrayEnd) {
 if (reader.TokenType == TokenType.Null)
 obj.V.Add(default!);
 else {
-obj.V.Add(global::FormatCapabilities.Probe.FormatCapabilities_Probe_ProbeDto_3ef273a25f945351MsgPackInner.Deserialize(ref reader));
+obj.V.Add(__PicoSerDe_FormatCapabilities_Probe.FormatCapabilities_Probe_ProbeDto_3ef273a25f945351MsgPackInner.Deserialize(ref reader));
 }
 }
 }
@@ -81,7 +81,7 @@ while (reader.Read() && reader.TokenType != TokenType.ArrayEnd) {
 if (reader.TokenType == TokenType.Null)
 obj.V.Add(default!);
 else {
-obj.V.Add(global::FormatCapabilities.Probe.FormatCapabilities_Probe_ProbeDto_3ef273a25f945351MsgPackInner.Deserialize(ref reader));
+obj.V.Add(__PicoSerDe_FormatCapabilities_Probe.FormatCapabilities_Probe_ProbeDto_3ef273a25f945351MsgPackInner.Deserialize(ref reader));
 }
 }
 }
