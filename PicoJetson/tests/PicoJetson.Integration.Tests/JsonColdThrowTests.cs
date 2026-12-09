@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using PicoJetson.Gen;
@@ -62,7 +64,11 @@ public class ColdThrowShapeTests
         // the streaming deserializer CALLS the helper. NoInlining is not asserted here: the helper is
         // declared once per assembly now (its own file), so the attribute is checked on the
         // declaration — ColdHelperIsNoInlining_OnBothOverloads — instead of on a caller.
-        await Assert.That(streaming).Contains("throw __PicoSerDe_ColdJson.Err(");
+        // The emitted call names the assembly-scoped helper, so the assertion anchors on the prefix
+        // plus the call shape rather than on a literal name that now carries an assembly suffix.
+        await Assert
+            .That(System.Text.RegularExpressions.Regex.IsMatch(streaming, @"throw __PicoSerDe_ColdJson_\w+\.Err\("))
+            .IsTrue();
 
         // …and no deserializer body interpolates the reader's offset into a throw any more
         await Assert
@@ -117,7 +123,7 @@ public class ColdThrowShapeTests
         var files = RunGenerator(ColdShapeSource);
         var helper = TheHelperDeclaration(files);
 
-        await Assert.That(helper).Contains("internal static class __PicoSerDe_ColdJson");
+        await Assert.That(helper).Contains("internal static class __PicoSerDe_ColdJson_");
         await Assert
             .That(helper)
             .DoesNotContain("file static class")
@@ -156,16 +162,16 @@ public class ColdThrowShapeTests
     /// <summary>The declaration of the one shared helper, out of everything the generator emitted.</summary>
     private static string TheHelperDeclaration(string[] files)
     {
-        var declaring = files.Where(f => f.Contains("class __PicoSerDe_ColdJson", StringComparison.Ordinal)).ToArray();
+        var declaring = files.Where(f => f.Contains("class __PicoSerDe_ColdJson_", StringComparison.Ordinal)).ToArray();
         if (declaring.Length != 1)
             throw new InvalidOperationException(
                 $"expected exactly one generated file to declare __PicoSerDe_ColdJson, found {declaring.Length}"
             );
 
         var text = declaring[0];
-        var at = text.IndexOf("internal static class __PicoSerDe_ColdJson", StringComparison.Ordinal);
+        var at = text.IndexOf("internal static class __PicoSerDe_ColdJson_", StringComparison.Ordinal);
         if (at < 0)
-            at = text.IndexOf("class __PicoSerDe_ColdJson", StringComparison.Ordinal);
+            at = text.IndexOf("class __PicoSerDe_ColdJson_", StringComparison.Ordinal);
         return text[at..];
     }
 
@@ -237,8 +243,8 @@ public class ColdHelperSharingTests
     {
         var files = RunGenerator(ManyModelsSource);
 
-        var declaring = files.Where(f => f.Contains("class __PicoSerDe_ColdJson", StringComparison.Ordinal)).ToArray();
-        var calling = files.Where(f => f.Contains("__PicoSerDe_ColdJson.Err(", StringComparison.Ordinal)).ToArray();
+        var declaring = files.Where(f => f.Contains("class __PicoSerDe_ColdJson_", StringComparison.Ordinal)).ToArray();
+        var calling = files.Where(f => f.Contains("__PicoSerDe_ColdJson_", StringComparison.Ordinal)).ToArray();
 
         await Assert
             .That(declaring.Length)
@@ -271,12 +277,12 @@ public class ColdHelperSharingTests
 
         foreach (var text in files)
         {
-            if (!text.Contains("class __PicoSerDe_ColdJson", StringComparison.Ordinal))
+            if (!text.Contains("class __PicoSerDe_ColdJson_", StringComparison.Ordinal))
                 continue;
 
             await Assert
                 .That(text)
-                .DoesNotContain("__PicoSerDe_ColdJson.Err(")
+                .DoesNotContain(".Err(")
                 .Because(
                     "the declaring file must be the helper's own source file, not a serializer that "
                         + "carries a copy next to its call sites — that is the per-file duplication this "
@@ -360,8 +366,11 @@ public class ColdHelperSharingTests
 
         await Assert.That(files.Length).IsGreaterThanOrEqualTo(20);
 
-        var declaring = files.Count(f => File.ReadAllText(f).Contains("class __PicoSerDe_ColdJson", StringComparison.Ordinal));
-        var callingFiles = files.Count(f => File.ReadAllText(f).Contains("__PicoSerDe_ColdJson.Err(", StringComparison.Ordinal));
+        var declaring = files.Count(f => File.ReadAllText(f).Contains("class __PicoSerDe_ColdJson_", StringComparison.Ordinal));
+        // A CALL site, not merely a mention: the declaration file carries the name too, so counting the
+        // bare name would report 21 and hide the fact that every caller still calls.
+        var callingFiles = files.Count(f => System.Text.RegularExpressions.Regex.IsMatch(
+            File.ReadAllText(f), @"__PicoSerDe_ColdJson_\w+\.Err\("));
 
         await Assert
             .That(declaring)
@@ -419,8 +428,8 @@ public class ColdHelperSharingTests
         // Non-vacuous: the compilation must have emitted something, or "no helper" is a tautology.
         await Assert.That(files.Length).IsGreaterThan(0);
 
-        var calls = files.Count(f => f.Contains("__PicoSerDe_ColdJson.Err(", StringComparison.Ordinal));
-        var declares = files.Count(f => f.Contains("class __PicoSerDe_ColdJson", StringComparison.Ordinal));
+        var calls = files.Count(f => f.Contains("__PicoSerDe_ColdJson_", StringComparison.Ordinal));
+        var declares = files.Count(f => f.Contains("class __PicoSerDe_ColdJson_", StringComparison.Ordinal));
 
         await Assert
             .That(calls)
@@ -609,4 +618,161 @@ public class ColdThrowMessageTests
             return ex.GetType().Name + ": " + ex.Message;
         }
     }
+}
+
+// ── CS0436: a fixed helper name collides across assemblies when InternalsVisibleTo is involved ──
+//
+// Reported by a downstream repository that upgraded to 2026.18.0 and got ten CS0436 warnings: the type
+// '__PicoSerDe_ColdJson' generated into its own assembly conflicted with the imported one from the
+// library it references, because that library grants InternalsVisibleTo to its test project.
+//
+// The gen-cold reasoning was "nothing outside this assembly can name an internal type". That is false
+// as soon as InternalsVisibleTo makes the grant: the consumer's test project sees BOTH its own generated
+// helper and the library's, in the same namespace (the global one), under the same name.
+//
+// CS0436 is a warning and the compiler silently picks one, so this was safe only by coincidence - both
+// copies were byte-identical. One upstream edit to the helper and the consumer silently uses the stale
+// one, with nothing red anywhere.
+
+/// <summary>
+/// Two assemblies, one granting <c>InternalsVisibleTo</c> to the other, must not both declare a
+/// generated helper under the same fully-qualified name.
+/// </summary>
+public class ColdHelperCrossAssemblyTests
+{
+    /// <summary>
+    /// The regression: generate for two assemblies that differ only in name, then ask whether any
+    /// generated type name is declared by both. The names are compared as the compiler would see them -
+    /// namespace plus class - so a fix that only renames the class but leaves it in the global
+    /// namespace still collides with another global-namespace class of that name.
+    /// </summary>
+    [Test]
+    public async Task TwoAssemblies_DoNotDeclareTheSameHelperName()
+    {
+        var a = DeclaredHelperNames(RunFor("LibraryAsm"));
+        var b = DeclaredHelperNames(RunFor("ConsumerAsm"));
+
+        await Assert
+            .That(a.Length)
+            .IsGreaterThan(0)
+            .Because("the fixture must actually declare a helper, or the comparison is vacuous");
+
+        await Assert
+            .That(a.Intersect(b, StringComparer.Ordinal).ToArray())
+            .IsEmpty()
+            .Because(
+                "the same fully-qualified helper name in two assemblies becomes CS0436 the moment one of "
+                    + "them grants InternalsVisibleTo and the other is its consumer; the consumer then "
+                    + "sees two identical declarations and the compiler picks one silently. Declared by "
+                    + "'LibraryAsm': "
+                    + string.Join(", ", a)
+                    + " - by 'ConsumerAsm': "
+                    + string.Join(", ", b)
+            );
+    }
+
+    /// <summary>
+    /// And the declaration must be reachable from a call site in the SAME assembly without a using:
+    /// the fix has to keep the helper resolvable from the user's own namespace, which is the reason the
+    /// name was global in the first place. A rename that only adds a suffix passes the test above and
+    /// still fails to compile here.
+    /// </summary>
+    [Test]
+    public async Task Helper_IsStillCallableFromTheUsersOwnNamespace()
+    {
+        var files = RunFor("CallableAsm");
+        var compilation = CompileWith("CallableAsm", files);
+
+        await Assert
+            .That(compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).ToArray())
+            .IsEmpty()
+            .Because(
+                "the generated helper must stay reachable from user-namespace call sites without an "
+                    + "added using; errors: "
+                    + string.Join(
+                        " | ",
+                        compilation
+                            .GetDiagnostics()
+                            .Where(d => d.Severity == DiagnosticSeverity.Error)
+                            .Select(d => d.GetMessage(CultureInfo.InvariantCulture))
+                    )
+            );
+    }
+
+    /// <summary>
+    /// Namespaces plus class name, for every generated <c>class</c> whose name starts with the product
+    /// prefix - the shape a reader would have to type to reach it.
+    /// </summary>
+    private static string[] DeclaredHelperNames(string[] files)
+    {
+        var names = new List<string>();
+        foreach (var file in files)
+        {
+            var ns =
+                System.Text.RegularExpressions.Regex.Match(file, @"^namespace\s+([\w.]+)\s*;", System.Text.RegularExpressions.RegexOptions.Multiline)
+                    is { Success: true } m
+                    ? m.Groups[1].Value
+                    : "";
+            foreach (
+                System.Text.RegularExpressions.Match c in System.Text.RegularExpressions.Regex.Matches(
+                    file,
+                    @"^(?:internal|public)\s+static\s+class\s+(__PicoSerDe_\w+)",
+                    System.Text.RegularExpressions.RegexOptions.Multiline
+                )
+            )
+                names.Add(ns.Length == 0 ? c.Groups[1].Value : ns + "." + c.Groups[1].Value);
+        }
+        return names.ToArray();
+    }
+
+    private static string[] RunFor(string assemblyName)
+    {
+        var compilation = CSharpCompilation.Create(
+            assemblyName,
+            [CSharpSyntaxTree.ParseText(CallableSource, new CSharpParseOptions(LanguageVersion.Latest))],
+            RoslynProbe.PlatformReferences(typeof(JsonSerializer).Assembly, typeof(PicoSerDe.Core.SerializerExtensions).Assembly),
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, allowUnsafe: true)
+        );
+
+        var driver = CSharpGeneratorDriver.Create(new JsonSerializerGenerator());
+        return driver
+            .RunGenerators(compilation)
+            .GetRunResult()
+            .Results.SelectMany(r => r.GeneratedSources)
+            .Select(s => s.SourceText.ToString())
+            .ToArray();
+    }
+
+    private static CSharpCompilation CompileWith(string assemblyName, string[] generated)
+    {
+        var trees = generated
+            .Select(g => CSharpSyntaxTree.ParseText(g, new CSharpParseOptions(LanguageVersion.Latest)))
+            .ToList();
+        trees.Add(CSharpSyntaxTree.ParseText(CallableSource, new CSharpParseOptions(LanguageVersion.Latest)));
+        return CSharpCompilation.Create(
+            assemblyName,
+            trees,
+            RoslynProbe.PlatformReferences(typeof(JsonSerializer).Assembly, typeof(PicoSerDe.Core.SerializerExtensions).Assembly),
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, allowUnsafe: true)
+        );
+    }
+
+    /// <summary>A model in the USER's namespace, so the call site is not already inside a helper ns.</summary>
+    private const string CallableSource = """
+        using System.Collections.Generic;
+        using PicoJetson;
+
+        namespace UserNs;
+
+        public class CallableModel
+        {
+            public string Name { get; set; } = "";
+            public List<int> Items { get; set; } = new();
+        }
+
+        public static class CallableProbe
+        {
+            public static CallableModel? Run(byte[] data) => JsonSerializer.Deserialize<CallableModel>(data);
+        }
+        """;
 }

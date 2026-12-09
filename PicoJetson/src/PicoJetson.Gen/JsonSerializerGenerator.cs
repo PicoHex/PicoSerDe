@@ -409,7 +409,7 @@ public sealed class JsonSerializerGenerator : IIncrementalGenerator
             // the text that is actually about to be added — one line away, not of a per-emitter flag
             // that could drift from it.
             coldHelperUsed |= innerSource.Contains(ColdHelperCall, StringComparison.Ordinal);
-            spc.AddSource(hintName, SourceText.From(PicoSerDe.Gen.SourceCompaction.Compact(innerSource), Encoding.UTF8));
+            spc.AddSource(hintName, SourceText.From(PicoSerDe.Gen.SourceCompaction.Compact(ScopeColdHelperCalls(innerSource)), Encoding.UTF8));
         }
 
         // Emit a shared helper for Dictionary<string, object?> ("any"-valued dicts)
@@ -441,7 +441,7 @@ public sealed class JsonSerializerGenerator : IIncrementalGenerator
             {
                 var anyDictSource = GenerateAnyDictHelper();
                 coldHelperUsed |= anyDictSource.Contains(ColdHelperCall, StringComparison.Ordinal);
-                spc.AddSource(helperHint, SourceText.From(PicoSerDe.Gen.SourceCompaction.Compact(anyDictSource), Encoding.UTF8));
+                spc.AddSource(helperHint, SourceText.From(PicoSerDe.Gen.SourceCompaction.Compact(ScopeColdHelperCalls(anyDictSource)), Encoding.UTF8));
             }
         }
 
@@ -457,7 +457,7 @@ public sealed class JsonSerializerGenerator : IIncrementalGenerator
             {
                 var dictInnerSource = GenerateDictInnerHelper(cleanName, safeName, dictProp);
                 coldHelperUsed |= dictInnerSource.Contains(ColdHelperCall, StringComparison.Ordinal);
-                spc.AddSource(hintName, SourceText.From(PicoSerDe.Gen.SourceCompaction.Compact(dictInnerSource), Encoding.UTF8));
+                spc.AddSource(hintName, SourceText.From(PicoSerDe.Gen.SourceCompaction.Compact(ScopeColdHelperCalls(dictInnerSource)), Encoding.UTF8));
             }
         }
 
@@ -516,7 +516,7 @@ public sealed class JsonSerializerGenerator : IIncrementalGenerator
                 continue;
             }
             coldHelperUsed |= source.Contains(ColdHelperCall, StringComparison.Ordinal);
-            spc.AddSource(mainHintName, SourceText.From(PicoSerDe.Gen.SourceCompaction.Compact(source), Encoding.UTF8));
+            spc.AddSource(mainHintName, SourceText.From(PicoSerDe.Gen.SourceCompaction.Compact(ScopeColdHelperCalls(source)), Encoding.UTF8));
         }
 
         // ── the cold-path helper: exactly ONE file per assembly, and only when it is called ──
@@ -1529,6 +1529,56 @@ public sealed class JsonSerializerGenerator : IIncrementalGenerator
     private const string ColdHelperClass = "__PicoSerDe_ColdJson";
 
     /// <summary>
+    /// The type name actually emitted: <see cref="ColdHelperClass"/> plus the assembly name.
+    /// <para>
+    /// <b>Why the suffix is not optional.</b> The type is <c>internal</c>, and an earlier version of
+    /// this comment claimed "nothing outside this assembly can name an internal type" - which is false
+    /// the moment a library grants <c>InternalsVisibleTo</c> to its consumer. That consumer's
+    /// compilation then sees BOTH its own generated helper and the library's, in the same (global)
+    /// namespace under the same name: a downstream repository hit exactly that and got ten CS0436
+    /// warnings upgrading 2026.13.3 -> 2026.18.0 (`PicoNode`, tests/PicoJsonRpc.Tests).
+    /// </para>
+    /// <para>
+    /// CS0436 is a warning and the compiler silently picks one, so a fixed name was safe only by
+    /// coincidence - both copies happened to be byte-identical. One edit to the helper and the consumer
+    /// silently runs the stale one with nothing red anywhere.
+    /// </para>
+    /// <para>
+    /// The suffix is the assembly name that already scopes the helper namespace
+    /// (<c>__PicoSerDe_&lt;asm&gt;</c>, and <c>InterceptorsNamespaces</c> in `PicoJetson.targets`), so a
+    /// reader meets one convention rather than two. The name rather than a hash of it: two assemblies
+    /// with the same name cannot both be referenced from one compilation, so it already discriminates,
+    /// and it keeps the baseline diff readable.
+    /// </para>
+    /// </summary>
+    private static string ColdHelperScopedClass
+    {
+        get
+        {
+            var prefix = PicoSerDe.Gen.GenInfrastructure.AssemblyPrefix;
+            var asm =
+                prefix is { Length: > 0 } && prefix.StartsWith("__PicoSerDe_", StringComparison.Ordinal)
+                    ? prefix.Substring("__PicoSerDe_".Length)
+                    : "Unknown";
+            return ColdHelperClass + "_" + asm;
+        }
+    }
+
+    /// <summary>
+    /// Points every call site in <paramref name="text"/> at the assembly-scoped name - one pass here
+    /// rather than ten literals across the emitters. The call sites are written with the plain
+    /// <see cref="ColdHelperClass"/> so a reader of the generator meets one spelling, and the rewrite
+    /// happens on the text that is about to be handed to <c>AddSource</c>.
+    /// </summary>
+    private static string ScopeColdHelperCalls(string text)
+    {
+        var plain = ColdHelperClass + ".Err(";
+        return text.Contains(plain, StringComparison.Ordinal)
+            ? text.Replace(plain, ColdHelperScopedClass + ".Err(")
+            : text;
+    }
+
+    /// <summary>
     /// The hintName of the one file that declares <see cref="ColdHelperClass"/> for the whole
     /// assembly. Not per type and not per model shape: the helper has no type parameters, no state and
     /// no format-specific text, so there is nothing an assembly could need a second copy of.
@@ -1629,7 +1679,7 @@ public sealed class JsonSerializerGenerator : IIncrementalGenerator
         sb.AppendLine("#nullable enable");
         sb.AppendLine();
         sb.Append("internal static class ");
-        sb.AppendLine(ColdHelperClass);
+        sb.AppendLine(ColdHelperScopedClass);
         sb.AppendLine("{");
         sb.AppendLine(
             "    [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]"

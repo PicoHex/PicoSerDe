@@ -40,10 +40,10 @@ try
 S13Json? result;
 var __status = S13JsonStreaming.DeserializeStreaming(ref reader, null, out result);
 if (__status == ReadStatus.EndOfInput)
-throw __PicoSerDe_ColdJson.Err("Expected a JSON object at offset ", reader.BytesConsumed, " but found " + reader.TokenType + ".");
+throw __PicoSerDe_ColdJson_FormatCapabilities_Probe.Err("Expected a JSON object at offset ", reader.BytesConsumed, " but found " + reader.TokenType + ".");
 if (__status == ReadStatus.NeedMoreData)
 throw new System.FormatException("Unexpected end of stream while parsing.");
-if (reader.Read()) throw __PicoSerDe_ColdJson.Err("Unexpected data after the document at offset ", reader.BytesConsumed);
+if (reader.Read()) throw __PicoSerDe_ColdJson_FormatCapabilities_Probe.Err("Unexpected data after the document at offset ", reader.BytesConsumed);
 return result!;
 }
 finally
@@ -73,7 +73,7 @@ if (!reader.IsResumed)
 {
 if (!reader.Read()) return reader.NeedsMoreData ? ReadStatus.NeedMoreData : reader.TokenType != TokenType.None ? ReadStatus.Success : ReadStatus.EndOfInput;
 if (reader.TokenType == TokenType.Null) { result = null; return ReadStatus.Success; }
-if (reader.TokenType != TokenType.ObjectStart) throw __PicoSerDe_ColdJson.Err("Expected a JSON object at offset ", reader.BytesConsumed, " but found " + reader.TokenType + ".");
+if (reader.TokenType != TokenType.ObjectStart) throw __PicoSerDe_ColdJson_FormatCapabilities_Probe.Err("Expected a JSON object at offset ", reader.BytesConsumed, " but found " + reader.TokenType + ".");
 }
 bool __ci = reader.Options?.PropertyNameCaseInsensitive ?? true;
 while (true)
@@ -120,7 +120,7 @@ result.V[__dictKey] = __elementValue;
 }
 }
 else if (reader.Options?.UnmappedMemberHandling == PicoJetson.JsonUnmappedMemberHandling.Disallow)
-throw __PicoSerDe_ColdJson.Err("Unexpected property '" + Encoding.UTF8.GetString(propNameSpan) + "' at offset ", reader.BytesConsumed);
+throw __PicoSerDe_ColdJson_FormatCapabilities_Probe.Err("Unexpected property '" + Encoding.UTF8.GetString(propNameSpan) + "' at offset ", reader.BytesConsumed);
 else reader.TrySkip();
 if (reader.NeedsMoreData) { reader.RewindTo(__snap); return ReadStatus.NeedMoreData; }
 }
