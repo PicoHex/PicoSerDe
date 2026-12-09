@@ -257,5 +257,13 @@ test or a fix, or the "fix" moves bytes nobody needed moved.
   but nothing cleaned it - two clean re-runs gave `IL=0`. A warning that survives two clean rebuilds is a
   warning; one that does not was the previous build's. CI is immune by construction (fresh checkout per job),
   which is exactly why it costs time: the environment cannot reproduce what a colleague sees.
+- **A package that 404s just after a release may be an index lag, not a failed publish.** This network
+  resolves `api.nuget.org` through a mirror whose version index trails the CDN, so `nearest version` can
+  equal the previous release while `www.nuget.org/...` still 404s - which is why every release here ends
+  with ten minutes of polling for the pages to turn 200. Two commands settle it: the CDN body is the truth
+  (`curl -o /dev/null -w '%{http_code}' https://globalcdn.nuget.org/packages/<id>.<ver>.nupkg` -> 200 means
+  published), and the index is the suspect (`.../v3-flatcontainer/<id>/index.json`). Clearing the http cache
+  or switching sources does not help: the redirect happens below NuGet. Reported independently by two
+  downstream repositories (2026-12-09) after each hit the same wall restoring a fresh patch.
 - PowerShell 7 (`pwsh`) runs `scripts/*.ps1`; `dotnet` is 10.0.x (`global.json`), and the tool manifest is
   `dotnet-tools.json` (`dotnet tool restore` once per clone).
