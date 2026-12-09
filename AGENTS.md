@@ -250,5 +250,12 @@ test or a fix, or the "fix" moves bytes nobody needed moved.
 
 - `.worktrees/` and `.superpowers/` are gitignored (`.gitignore:415`, `:423`): a lane's files are invisible to
   `git status` in the main checkout, so check the right tree before believing a clean status.
+- **After a dependency switch or version bump, an odd build or publish is stale artifacts until a clean
+  re-run says otherwise.** Two independent reports: `--no-incremental` is the only build that measures the
+  tree (an incremental one reported `0 Warning(s)` for a tree that had 150), and an AOT publish gate emitted
+  a phantom `IL2026` because the publish directory keeps the previous run's output when a dependency changed
+  but nothing cleaned it - two clean re-runs gave `IL=0`. A warning that survives two clean rebuilds is a
+  warning; one that does not was the previous build's. CI is immune by construction (fresh checkout per job),
+  which is exactly why it costs time: the environment cannot reproduce what a colleague sees.
 - PowerShell 7 (`pwsh`) runs `scripts/*.ps1`; `dotnet` is 10.0.x (`global.json`), and the tool manifest is
   `dotnet-tools.json` (`dotnet tool restore` once per clone).
