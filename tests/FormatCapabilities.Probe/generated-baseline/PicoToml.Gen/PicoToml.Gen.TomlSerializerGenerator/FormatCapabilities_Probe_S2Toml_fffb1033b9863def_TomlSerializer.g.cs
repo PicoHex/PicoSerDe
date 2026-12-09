@@ -21,7 +21,7 @@ global::PicoToml.TomlSerializer.SerializeCustom<global::FormatCapabilities.Probe
 tw.WriteArrayValue(System.Text.Encoding.UTF8.GetString(__rcbElem.WrittenSpan));
 }
 else
-global::FormatCapabilities.Probe.FormatCapabilities_Probe_ProbeDto_3ef273a25f945351TomlInner.Serialize(tw, __item);
+__PicoSerDe_FormatCapabilities_Probe.FormatCapabilities_Probe_ProbeDto_3ef273a25f945351TomlInner.Serialize(tw, __item);
 }
 tw.WriteEndArray();
 }
@@ -30,7 +30,7 @@ else
 foreach (var __item in v.V)
 {
 tw.WriteArrayTable("V"u8);
-global::FormatCapabilities.Probe.FormatCapabilities_Probe_ProbeDto_3ef273a25f945351TomlInner.Serialize(tw, __item);
+__PicoSerDe_FormatCapabilities_Probe.FormatCapabilities_Probe_ProbeDto_3ef273a25f945351TomlInner.Serialize(tw, __item);
 }
 }
 } }

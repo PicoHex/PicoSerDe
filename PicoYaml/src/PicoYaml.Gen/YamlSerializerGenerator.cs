@@ -96,7 +96,17 @@ public sealed class YamlSerializerGenerator : IIncrementalGenerator
 
         // Merge all pipelines into one output
         var all = GenPipeline.Merge(usageDriven, attrDriven, formatAttr, shorthandAttr, poly);
-        GenPipeline.RegisterTypesOutput(context, all, Config.FormatTag, GenerateAll);
+        // Assembly-scoped, exactly like JSON: a helper type is `internal`, and `internal` is
+        // not invisible to a consumer the library grants InternalsVisibleTo — the two
+        // assemblies would then declare the same helper name and the compiler would pick one
+        // silently (CS0436).
+        GenPipeline.RegisterAssemblyScopedTypesOutput(
+            context,
+            all,
+            asmName,
+            Config.FormatTag,
+            GenerateAll
+        );
     }
 
     private static TypeInfo? Transform(GeneratorSyntaxContext ctx)
@@ -380,17 +390,16 @@ public sealed class YamlSerializerGenerator : IIncrementalGenerator
         );
         sb.AppendLine("using PicoSerDe.Core; using PicoYaml;");
 
-        // A generic type name (it contains '<') makes InnerClassName emit the helper at
-        // GLOBAL scope, so this file must not declare a namespace — declaring the type's
-        // own namespace here (as for plain names) put the class out of reach of every
-        // `global::<name>YamlInner` reference and the caller failed with CS0400. The
-        // signature below uses the fully qualified name, which resolves from global scope.
-        var lastDot = fullName.LastIndexOf('.');
-        if (!fullName.Contains('<') && lastDot > 0)
+        // Which namespace this file declares is HelperNamespace's decision, not this emitter's:
+        // a generic type name puts the helper at GLOBAL scope (no namespace, and the signature
+        // below uses the fully qualified name so it resolves from there), and an assembly prefix
+        // puts every helper under __PicoSerDe_<asm> — declaring the type's own namespace
+        // regardless is how a helper ends up out of reach of its own call sites (CS0246/CS0400).
+        if (PicoSerDe.Gen.GenInfrastructure.HelperNamespace(fullName) is { } __ns)
         {
             sb.AppendLine();
             sb.Append("namespace ");
-            sb.Append(fullName.Substring(0, lastDot));
+            sb.Append(__ns);
             sb.AppendLine(";");
         }
         sb.AppendLine();
@@ -485,12 +494,11 @@ public sealed class YamlSerializerGenerator : IIncrementalGenerator
         sb.AppendLine("using System; using System.Buffers; using System.Text;");
         sb.AppendLine("using PicoSerDe.Core; using PicoYaml;");
 
-        var lastDot = fullName.LastIndexOf('.');
-        if (!fullName.Contains('<') && lastDot > 0)
+        if (PicoSerDe.Gen.GenInfrastructure.HelperNamespace(fullName) is { } __ns)
         {
             sb.AppendLine();
             sb.Append("namespace ");
-            sb.Append(fullName.Substring(0, lastDot));
+            sb.Append(__ns);
             sb.AppendLine(";");
         }
         sb.AppendLine();
@@ -4860,12 +4868,11 @@ public sealed class YamlSerializerGenerator : IIncrementalGenerator
 
         // Same namespace rule as GenerateInnerHelper: a generic type name (it contains '<') puts the
         // helper at GLOBAL scope, so the file must not declare a namespace at all.
-        var lastDot = fullName.LastIndexOf('.');
-        if (!fullName.Contains('<') && lastDot > 0)
+        if (PicoSerDe.Gen.GenInfrastructure.HelperNamespace(fullName) is { } __ns)
         {
             sb.AppendLine();
             sb.Append("namespace ");
-            sb.Append(fullName.Substring(0, lastDot));
+            sb.Append(__ns);
             sb.AppendLine(";");
         }
         sb.AppendLine();

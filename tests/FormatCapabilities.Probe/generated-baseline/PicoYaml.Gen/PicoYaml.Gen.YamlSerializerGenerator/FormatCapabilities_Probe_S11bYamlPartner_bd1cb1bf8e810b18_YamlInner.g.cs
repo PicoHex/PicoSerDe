@@ -2,7 +2,7 @@
 #nullable enable
 using System; using System.Buffers; using System.Text; using System.Globalization;
 using PicoSerDe.Core; using PicoYaml;
-namespace FormatCapabilities.Probe;
+namespace __PicoSerDe_FormatCapabilities_Probe;
 internal static class FormatCapabilities_Probe_S11bYamlPartner_bd1cb1bf8e810b18YamlInner
 {
 internal static void Serialize(YamlWriter yw, FormatCapabilities.Probe.S11bYamlPartner value)
@@ -21,7 +21,7 @@ yw.WriteString(__rcb.WrittenSpan);
 }
 else
 {
-global::FormatCapabilities.Probe.FormatCapabilities_Probe_S11bYaml_a17ed51634e851beYamlInner.Serialize(yw, value.A);
+__PicoSerDe_FormatCapabilities_Probe.FormatCapabilities_Probe_S11bYaml_a17ed51634e851beYamlInner.Serialize(yw, value.A);
 }
 }
 yw.WriteEndMapping();
@@ -41,7 +41,7 @@ yw.WriteString(__rcb.WrittenSpan);
 }
 else
 {
-global::FormatCapabilities.Probe.FormatCapabilities_Probe_S11bYaml_a17ed51634e851beYamlInner.Serialize(yw, value.A);
+__PicoSerDe_FormatCapabilities_Probe.FormatCapabilities_Probe_S11bYaml_a17ed51634e851beYamlInner.Serialize(yw, value.A);
 }
 }
 }
@@ -71,7 +71,7 @@ if (!r.Read()) break;
 }
 else if (TextHelpers.Eq(k, "A"u8))
 {
-obj.A = global::FormatCapabilities.Probe.FormatCapabilities_Probe_S11bYaml_a17ed51634e851beYamlInner.Deserialize(ref r);
+obj.A = __PicoSerDe_FormatCapabilities_Probe.FormatCapabilities_Probe_S11bYaml_a17ed51634e851beYamlInner.Deserialize(ref r);
 if (r.TokenType == TokenType.None) break; // document ended here
 }
 else

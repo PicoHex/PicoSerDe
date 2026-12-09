@@ -16,7 +16,7 @@ if (!__sk1) {
 mw.WriteInt32(1);
 if (value.Child != null) {
 if (value.Child == null) mw.WriteNull();
-else global::FormatCapabilities.Probe.FormatCapabilities_Probe_S11aMsgpack_e2e46641ba396de0MsgPackInner.Serialize(ref mw, value.Child);
+else __PicoSerDe_FormatCapabilities_Probe.FormatCapabilities_Probe_S11aMsgpack_e2e46641ba396de0MsgPackInner.Serialize(ref mw, value.Child);
 } else mw.WriteNull();
 }
 mw.WriteEndObject(); _ = mw.Buffer; } }
@@ -45,7 +45,7 @@ break;
 case 1:
 if (reader.TokenType == TokenType.Null)
 obj.Child = null;
-else obj.Child = global::FormatCapabilities.Probe.FormatCapabilities_Probe_S11aMsgpack_e2e46641ba396de0MsgPackInner.Deserialize(ref reader);
+else obj.Child = __PicoSerDe_FormatCapabilities_Probe.FormatCapabilities_Probe_S11aMsgpack_e2e46641ba396de0MsgPackInner.Deserialize(ref reader);
 break;
 default: if (__isMap) reader.TrySkip(); break; }
 __pos++;
@@ -80,7 +80,7 @@ break;
 case 1:
 if (reader.TokenType == TokenType.Null)
 obj.Child = null;
-else obj.Child = global::FormatCapabilities.Probe.FormatCapabilities_Probe_S11aMsgpack_e2e46641ba396de0MsgPackInner.Deserialize(ref reader);
+else obj.Child = __PicoSerDe_FormatCapabilities_Probe.FormatCapabilities_Probe_S11aMsgpack_e2e46641ba396de0MsgPackInner.Deserialize(ref reader);
 break;
 default: if (__isMap) reader.TrySkip(); break; }
 __pos++;

@@ -32,7 +32,7 @@ yw.WriteSequenceItem(__rcb.WrittenSpan);
 else
 {
 yw.WriteStartSequenceBlock();
-global::FormatCapabilities.Probe.FormatCapabilities_Probe_ProbeDto_3ef273a25f945351YamlInner.SerializeBlock(yw, __item1);
+__PicoSerDe_FormatCapabilities_Probe.FormatCapabilities_Probe_ProbeDto_3ef273a25f945351YamlInner.SerializeBlock(yw, __item1);
 yw.WriteEndSequenceBlock();
 }
 }
@@ -93,7 +93,7 @@ else
 __more = r.Read();
 while (__more && r.TokenType == TokenType.String)
 {
-__seq1.Add(global::FormatCapabilities.Probe.FormatCapabilities_Probe_ProbeDto_3ef273a25f945351YamlInner.Deserialize(ref r));
+__seq1.Add(__PicoSerDe_FormatCapabilities_Probe.FormatCapabilities_Probe_ProbeDto_3ef273a25f945351YamlInner.Deserialize(ref r));
 __more = r.Read();
 }
 if (__more && r.TokenType == TokenType.ArrayEnd) __more = r.Read();
@@ -143,7 +143,7 @@ else
 __more = r.Read();
 while (__more && r.TokenType == TokenType.String)
 {
-__seq1.Add(global::FormatCapabilities.Probe.FormatCapabilities_Probe_ProbeDto_3ef273a25f945351YamlInner.Deserialize(ref r));
+__seq1.Add(__PicoSerDe_FormatCapabilities_Probe.FormatCapabilities_Probe_ProbeDto_3ef273a25f945351YamlInner.Deserialize(ref r));
 __more = r.Read();
 }
 if (__more && r.TokenType == TokenType.ArrayEnd) __more = r.Read();
@@ -232,7 +232,7 @@ else
 __more = r.Read();
 while (__more && r.TokenType == TokenType.String)
 {
-__seq1.Add(global::FormatCapabilities.Probe.FormatCapabilities_Probe_ProbeDto_3ef273a25f945351YamlInner.Deserialize(ref r));
+__seq1.Add(__PicoSerDe_FormatCapabilities_Probe.FormatCapabilities_Probe_ProbeDto_3ef273a25f945351YamlInner.Deserialize(ref r));
 __more = r.Read();
 }
 if (__more && r.TokenType == TokenType.ArrayEnd) __more = r.Read();
@@ -282,7 +282,7 @@ else
 __more = r.Read();
 while (__more && r.TokenType == TokenType.String)
 {
-__seq1.Add(global::FormatCapabilities.Probe.FormatCapabilities_Probe_ProbeDto_3ef273a25f945351YamlInner.Deserialize(ref r));
+__seq1.Add(__PicoSerDe_FormatCapabilities_Probe.FormatCapabilities_Probe_ProbeDto_3ef273a25f945351YamlInner.Deserialize(ref r));
 __more = r.Read();
 }
 if (__more && r.TokenType == TokenType.ArrayEnd) __more = r.Read();

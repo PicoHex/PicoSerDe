@@ -2,7 +2,7 @@
 #nullable enable
 using System; using System.Buffers; using System.Text;
 using PicoSerDe.Core; using PicoToml;
-namespace FormatCapabilities.Probe;
+namespace __PicoSerDe_FormatCapabilities_Probe;
 internal static class FormatCapabilities_Probe_S11bToml_30c7acbbe153f8a5TomlInner {
 internal static void Serialize(TomlWriter tw, FormatCapabilities.Probe.S11bToml value) {
 if (value.B != null && global::PicoToml.TomlSerializer.HasCustomSerializer<global::FormatCapabilities.Probe.S11bTomlPartner>())
@@ -17,7 +17,7 @@ if (!global::PicoToml.TomlSerializer.HasCustomSerializer<global::FormatCapabilit
 if (value.B != null)
 {
 tw.WriteNestedTable("B"u8);
-global::FormatCapabilities.Probe.FormatCapabilities_Probe_S11bTomlPartner_0c7cd577fdc408d9TomlInner.Serialize(tw, value.B);
+__PicoSerDe_FormatCapabilities_Probe.FormatCapabilities_Probe_S11bTomlPartner_0c7cd577fdc408d9TomlInner.Serialize(tw, value.B);
 tw.EndTable();
 }
 }
@@ -30,7 +30,7 @@ while (true) {
 if (r.TokenType == TokenType.PropertyName) {
 var k = r.KeySpan;
 if (TextHelpers.Eq(k, "B"u8)) {
-o.B = global::FormatCapabilities.Probe.FormatCapabilities_Probe_S11bTomlPartner_0c7cd577fdc408d9TomlInner.Deserialize(ref r);
+o.B = __PicoSerDe_FormatCapabilities_Probe.FormatCapabilities_Probe_S11bTomlPartner_0c7cd577fdc408d9TomlInner.Deserialize(ref r);
 }
 else if (TextHelpers.Eq(k, "Name"u8)) {
 if (r.IsNullLiteral)
@@ -56,7 +56,7 @@ if (r.TablePath.Length > __section.Length + 1
 && MemoryExtensions.SequenceEqual(r.TablePath.Slice(0, __section.Length), __section)) {
 var __child = r.TablePath.Slice(__section.Length + 1);
 if (TextHelpers.Eq(__child, "B"u8)) {
-o.B = global::FormatCapabilities.Probe.FormatCapabilities_Probe_S11bTomlPartner_0c7cd577fdc408d9TomlInner.Deserialize(ref r);
+o.B = __PicoSerDe_FormatCapabilities_Probe.FormatCapabilities_Probe_S11bTomlPartner_0c7cd577fdc408d9TomlInner.Deserialize(ref r);
 }
 if (r.TokenType == TokenType.ObjectStart && r.BytesConsumed == __childPos) break;
 continue;

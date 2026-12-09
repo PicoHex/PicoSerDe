@@ -96,7 +96,17 @@ public sealed class MsgPackSerializerGenerator : IIncrementalGenerator
 
         // Merge all pipelines into one output
         var all = GenPipeline.Merge(usageDriven, attrDriven, formatAttr, shorthandAttr, poly);
-        GenPipeline.RegisterTypesOutput(context, all, Config.FormatTag, GenerateAll);
+        // Assembly-scoped, exactly like JSON: a helper type is `internal`, and `internal` is
+        // not invisible to a consumer the library grants InternalsVisibleTo — the two
+        // assemblies would then declare the same helper name and the compiler would pick one
+        // silently (CS0436).
+        GenPipeline.RegisterAssemblyScopedTypesOutput(
+            context,
+            all,
+            asmName,
+            Config.FormatTag,
+            GenerateAll
+        );
     }
 
     static TypeInfo? Transform(GeneratorSyntaxContext ctx)
@@ -814,16 +824,11 @@ file static class __PicoMsgPackBulk {
         s.AppendLine("#nullable enable");
         s.AppendLine("using System; using System.Buffers; using System.Text;");
         s.AppendLine("using PicoSerDe.Core; using PicoMsgPack;");
-        // Only emit namespace for non-generic type names
-        if (!cleanName.Contains('<'))
+        if (PicoSerDe.Gen.GenInfrastructure.HelperNamespace(cleanName) is { } __ns)
         {
-            var lastDot = cleanName.LastIndexOf('.');
-            if (lastDot > 0)
-            {
-                s.Append("namespace ");
-                s.Append(cleanName.Substring(0, lastDot));
-                s.AppendLine(";");
-            }
+            s.Append("namespace ");
+            s.Append(__ns);
+            s.AppendLine(";");
         }
         s.AppendLine();
         s.Append("internal static class ");
@@ -1016,11 +1021,10 @@ file static class __PicoMsgPackBulk {
             "using System; using System.Buffers; using System.Text; using System.Runtime.CompilerServices;"
         );
         s.AppendLine("using System.Collections.Generic; using PicoSerDe.Core; using PicoMsgPack;");
-        var lastDot = clean.LastIndexOf('.');
-        if (lastDot > 0)
+        if (PicoSerDe.Gen.GenInfrastructure.HelperNamespace(clean) is { } __ns)
         {
             s.Append("namespace ");
-            s.Append(clean.Substring(0, lastDot));
+            s.Append(__ns);
             s.AppendLine(";");
             s.AppendLine();
         }
@@ -1057,11 +1061,10 @@ file static class __PicoMsgPackBulk {
             "using System; using System.Buffers; using System.Text; using System.Runtime.CompilerServices;"
         );
         s.AppendLine("using System.Collections.Generic; using PicoSerDe.Core; using PicoMsgPack;");
-        var lastDot = clean.LastIndexOf('.');
-        if (lastDot > 0)
+        if (PicoSerDe.Gen.GenInfrastructure.HelperNamespace(clean) is { } __ns)
         {
             s.Append("namespace ");
-            s.Append(clean.Substring(0, lastDot));
+            s.Append(__ns);
             s.AppendLine(";");
             s.AppendLine();
         }

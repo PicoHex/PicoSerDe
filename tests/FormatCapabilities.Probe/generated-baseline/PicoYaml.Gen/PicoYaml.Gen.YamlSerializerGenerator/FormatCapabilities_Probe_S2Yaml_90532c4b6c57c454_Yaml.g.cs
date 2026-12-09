@@ -23,7 +23,7 @@ yw.WriteSequenceItem(__rcb.WrittenSpan);
 else
 {
 yw.WriteStartSequenceBlock();
-global::FormatCapabilities.Probe.FormatCapabilities_Probe_ProbeDto_3ef273a25f945351YamlInner.SerializeBlock(yw, __item);
+__PicoSerDe_FormatCapabilities_Probe.FormatCapabilities_Probe_ProbeDto_3ef273a25f945351YamlInner.SerializeBlock(yw, __item);
 yw.WriteEndSequenceBlock();
 }
 }
@@ -54,7 +54,7 @@ else if (r.TokenType == TokenType.ArrayStart)
 // Indented block sequence: the wrapper ArrayStart was consumed.
 while ((__more = r.Read()) && r.TokenType == TokenType.String)
 {
-var __item = global::FormatCapabilities.Probe.FormatCapabilities_Probe_ProbeDto_3ef273a25f945351YamlInner.Deserialize(ref r); // Deserialize reads ObjectStart(item) internally
+var __item = __PicoSerDe_FormatCapabilities_Probe.FormatCapabilities_Probe_ProbeDto_3ef273a25f945351YamlInner.Deserialize(ref r); // Deserialize reads ObjectStart(item) internally
 __tmpList.Add(__item);
 }
 // Skip the wrapper ArrayEnd — but only when the loop really stopped on
@@ -67,7 +67,7 @@ else if (r.TokenType == TokenType.String)
 // indentation). The probe token belongs to the list, so consume it here.
 do
 {
-var __item = global::FormatCapabilities.Probe.FormatCapabilities_Probe_ProbeDto_3ef273a25f945351YamlInner.Deserialize(ref r);
+var __item = __PicoSerDe_FormatCapabilities_Probe.FormatCapabilities_Probe_ProbeDto_3ef273a25f945351YamlInner.Deserialize(ref r);
 __tmpList.Add(__item);
 } while ((__more = r.Read()) && r.TokenType == TokenType.String);
 }
@@ -116,7 +116,7 @@ else if (r.TokenType == TokenType.ArrayStart)
 // Indented block sequence: the wrapper ArrayStart was consumed.
 while ((__more = r.Read()) && r.TokenType == TokenType.String)
 {
-var __item = global::FormatCapabilities.Probe.FormatCapabilities_Probe_ProbeDto_3ef273a25f945351YamlInner.Deserialize(ref r); // Deserialize reads ObjectStart(item) internally
+var __item = __PicoSerDe_FormatCapabilities_Probe.FormatCapabilities_Probe_ProbeDto_3ef273a25f945351YamlInner.Deserialize(ref r); // Deserialize reads ObjectStart(item) internally
 __tmpList.Add(__item);
 }
 // Skip the wrapper ArrayEnd — but only when the loop really stopped on
@@ -129,7 +129,7 @@ else if (r.TokenType == TokenType.String)
 // indentation). The probe token belongs to the list, so consume it here.
 do
 {
-var __item = global::FormatCapabilities.Probe.FormatCapabilities_Probe_ProbeDto_3ef273a25f945351YamlInner.Deserialize(ref r);
+var __item = __PicoSerDe_FormatCapabilities_Probe.FormatCapabilities_Probe_ProbeDto_3ef273a25f945351YamlInner.Deserialize(ref r);
 __tmpList.Add(__item);
 } while ((__more = r.Read()) && r.TokenType == TokenType.String);
 }

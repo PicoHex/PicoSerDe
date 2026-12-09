@@ -2,7 +2,7 @@
 #nullable enable
 using System; using System.Buffers; using System.Text; using System.Globalization;
 using PicoSerDe.Core; using PicoYaml;
-namespace FormatCapabilities.Probe;
+namespace __PicoSerDe_FormatCapabilities_Probe;
 internal static class FormatCapabilities_Probe_ProbeDto_3ef273a25f945351YamlInner
 {
 internal static void Serialize(YamlWriter yw, FormatCapabilities.Probe.ProbeDto value)

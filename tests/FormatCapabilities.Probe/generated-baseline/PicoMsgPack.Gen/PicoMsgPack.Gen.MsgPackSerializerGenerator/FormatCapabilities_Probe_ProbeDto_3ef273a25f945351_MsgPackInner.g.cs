@@ -2,7 +2,7 @@
 #nullable enable
 using System; using System.Buffers; using System.Text; using System.Runtime.CompilerServices;
 using System.Collections.Generic; using PicoSerDe.Core; using PicoMsgPack;
-namespace FormatCapabilities.Probe;
+namespace __PicoSerDe_FormatCapabilities_Probe;
 internal static class FormatCapabilities_Probe_ProbeDto_3ef273a25f945351MsgPackInner
 {
 internal static void Serialize(ref MsgPackWriter mw, FormatCapabilities.Probe.ProbeDto v)
