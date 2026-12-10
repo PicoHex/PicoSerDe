@@ -2427,11 +2427,20 @@ file static class __PicoMsgPackBulk {
                 s.AppendLine("if (reader.TokenType == TokenType.String)");
                 s.Append(ind);
                 s.AppendLine("{");
+                PicoSerDe.Gen.ScalarReadEmit.EmitTimeSpanTryParse(
+                    s,
+                    ind + "    ",
+                    "reader.GetStringRaw()",
+                    "System.Globalization.CultureInfo.InvariantCulture",
+                    "__ts" + id,
+                    "__tsOk" + id,
+                    declareLocal: false
+                );
                 s.Append(ind);
                 s.AppendLine(
-                    "    if (!TimeSpan.TryParse(Encoding.UTF8.GetString(reader.GetStringRaw()), System.Globalization.CultureInfo.InvariantCulture, out __ts"
+                    "    if (!__tsOk"
                         + id
-                        + ")) throw new System.FormatException($\"Invalid TimeSpan at offset {reader.BytesConsumed}\");"
+                        + ") throw new System.FormatException($\"Invalid TimeSpan at offset {reader.BytesConsumed}\");"
                 );
                 s.Append(ind);
                 s.AppendLine("}");
@@ -2469,9 +2478,14 @@ file static class __PicoMsgPackBulk {
                 // is cleared here, making a culture-scaled payload throw instead.
                 s.Append(ind);
                 s.AppendLine(
-                    "if (reader.TokenType != TokenType.String || !decimal.TryParse(Encoding.UTF8.GetString(reader.GetStringRaw()), System.Globalization.NumberStyles.Number & ~System.Globalization.NumberStyles.AllowThousands, System.Globalization.CultureInfo.InvariantCulture, out var __decv"
-                        + id
-                        + ")) throw new System.FormatException($\"Invalid decimal at offset {reader.BytesConsumed}\");"
+                    "if (reader.TokenType != TokenType.String || !"
+                        + PicoSerDe.Gen.ScalarReadEmit.DecimalTryParse(
+                            "reader.GetStringRaw()",
+                            "System.Globalization.NumberStyles.Number & ~System.Globalization.NumberStyles.AllowThousands",
+                            "System.Globalization.CultureInfo.InvariantCulture",
+                            "var __decv" + id
+                        )
+                        + ") throw new System.FormatException($\"Invalid decimal at offset {reader.BytesConsumed}\");"
                 );
                 s.Append(ind);
                 s.Append(dst);

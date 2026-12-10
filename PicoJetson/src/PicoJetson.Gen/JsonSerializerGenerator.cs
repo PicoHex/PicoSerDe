@@ -3558,10 +3558,16 @@ public sealed class JsonSerializerGenerator : IIncrementalGenerator
                 EmitTokenCheck(sb, indent, prop, "String");
                 sb.Append(indent);
                 sb.AppendLine("var __rawBytes = reader.GetStringRaw();");
+                PicoSerDe.Gen.ScalarReadEmit.EmitTimeSpanTryParse(
+                    sb,
+                    indent,
+                    "__rawBytes",
+                    "null",
+                    "__tsv",
+                    "__tsvOk"
+                );
                 sb.Append(indent);
-                sb.AppendLine("var __strValue = Encoding.UTF8.GetString(__rawBytes);");
-                sb.Append(indent);
-                sb.AppendLine("if (!System.TimeSpan.TryParse(__strValue, out var __tsv))");
+                sb.AppendLine("if (!__tsvOk)");
                 EmitThrowInvalidValue(sb, indent + "    ", prop, "a TimeSpan");
                 sb.Append(indent);
                 sb.Append(target);
@@ -4031,12 +4037,16 @@ public sealed class JsonSerializerGenerator : IIncrementalGenerator
                 EmitTokenCheck(sb, indent, prop, "String");
                 sb.Append(indent);
                 sb.AppendLine("var __rawBytes = reader.GetStringRaw();");
-                sb.Append(indent);
-                sb.AppendLine("var __strValue = Encoding.UTF8.GetString(__rawBytes);");
-                sb.Append(indent);
-                sb.AppendLine(
-                    "if (!System.TimeSpan.TryParse(__strValue, out var __timeSpanValue))"
+                PicoSerDe.Gen.ScalarReadEmit.EmitTimeSpanTryParse(
+                    sb,
+                    indent,
+                    "__rawBytes",
+                    "null",
+                    "__timeSpanValue",
+                    "__timeSpanValueOk"
                 );
+                sb.Append(indent);
+                sb.AppendLine("if (!__timeSpanValueOk)");
                 EmitThrowInvalidValue(sb, indent + "    ", prop, "a TimeSpan");
                 sb.Append(indent);
                 sb.Append(target);
@@ -5179,10 +5189,16 @@ public sealed class JsonSerializerGenerator : IIncrementalGenerator
                 sb.AppendLine(".Add(__timeOnlyValue);");
                 break;
             case "timespan":
-                sb.Append(indent);
-                sb.AppendLine(
-                    "if (!System.TimeSpan.TryParse(__strValue, out var __timeSpanValue))"
+                PicoSerDe.Gen.ScalarReadEmit.EmitTimeSpanTryParse(
+                    sb,
+                    indent,
+                    "__rawBytes",
+                    "null",
+                    "__timeSpanValue",
+                    "__timeSpanValueOk"
                 );
+                sb.Append(indent);
+                sb.AppendLine("if (!__timeSpanValueOk)");
                 sb.Append(indent);
                 sb.AppendLine(
                     "    throw new System.FormatException($\"Invalid TimeSpan element at offset {reader.BytesConsumed}\");"
@@ -5604,10 +5620,16 @@ public sealed class JsonSerializerGenerator : IIncrementalGenerator
             case "timespan":
                 sb.Append(indent);
                 sb.AppendLine("var __rawBytes = reader.GetStringRaw();");
+                PicoSerDe.Gen.ScalarReadEmit.EmitTimeSpanTryParse(
+                    sb,
+                    indent,
+                    "__rawBytes",
+                    "null",
+                    "__timeSpanValue",
+                    "__timeSpanValueOk"
+                );
                 sb.Append(indent);
-                sb.AppendLine("var __strValue = Encoding.UTF8.GetString(__rawBytes);");
-                sb.Append(indent);
-                sb.AppendLine("System.TimeSpan.TryParse(__strValue, out var __timeSpanValue);");
+                sb.AppendLine("_ = __timeSpanValueOk;");
                 sb.Append(indent);
                 sb.Append(dictVar);
                 sb.Append("[");

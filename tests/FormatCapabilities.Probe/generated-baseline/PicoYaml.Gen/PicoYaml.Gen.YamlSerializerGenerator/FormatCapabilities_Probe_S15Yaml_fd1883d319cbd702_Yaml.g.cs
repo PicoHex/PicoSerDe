@@ -54,7 +54,7 @@ throw new System.FormatException($"null value for non-nullable member D");
 }
 else
 {
-o.D = decimal.Parse(Encoding.UTF8.GetString(r.ValueSpan), System.Globalization.CultureInfo.InvariantCulture);
+o.D = decimal.Parse(r.ValueSpan, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture);
 }
 if (!r.Read()) break;
 }
@@ -78,7 +78,18 @@ throw new System.FormatException($"null value for non-nullable member Span");
 }
 else
 {
-o.Span = System.TimeSpan.Parse(Encoding.UTF8.GetString(r.ValueSpan));
+System.TimeSpan __yamlSpan;
+if (r.ValueSpan.Length <= 128)
+{
+System.Span<char> __yamlSpanChars = stackalloc char[128];
+int __yamlSpanLen = System.Text.Encoding.UTF8.GetChars(r.ValueSpan, __yamlSpanChars);
+__yamlSpan = System.TimeSpan.Parse(__yamlSpanChars.Slice(0, __yamlSpanLen), null);
+}
+else
+{
+__yamlSpan = System.TimeSpan.Parse(System.Text.Encoding.UTF8.GetString(r.ValueSpan), null);
+}
+o.Span = __yamlSpan;
 }
 if (!r.Read()) break;
 }
@@ -89,7 +100,7 @@ throw new System.FormatException($"null value for non-nullable member Id");
 }
 else
 {
-o.Id = System.Guid.Parse(Encoding.UTF8.GetString(r.ValueSpan));
+o.Id = System.Guid.Parse(r.ValueSpan);
 }
 if (!r.Read()) break;
 }
@@ -150,7 +161,7 @@ throw new System.FormatException($"null value for non-nullable member D");
 }
 else
 {
-o.D = decimal.Parse(Encoding.UTF8.GetString(r.ValueSpan), System.Globalization.CultureInfo.InvariantCulture);
+o.D = decimal.Parse(r.ValueSpan, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture);
 }
 if (!r.Read()) break;
 if (r.NeedsMoreData) {
@@ -182,7 +193,18 @@ throw new System.FormatException($"null value for non-nullable member Span");
 }
 else
 {
-o.Span = System.TimeSpan.Parse(Encoding.UTF8.GetString(r.ValueSpan));
+System.TimeSpan __yamlSpan;
+if (r.ValueSpan.Length <= 128)
+{
+System.Span<char> __yamlSpanChars = stackalloc char[128];
+int __yamlSpanLen = System.Text.Encoding.UTF8.GetChars(r.ValueSpan, __yamlSpanChars);
+__yamlSpan = System.TimeSpan.Parse(__yamlSpanChars.Slice(0, __yamlSpanLen), null);
+}
+else
+{
+__yamlSpan = System.TimeSpan.Parse(System.Text.Encoding.UTF8.GetString(r.ValueSpan), null);
+}
+o.Span = __yamlSpan;
 }
 if (!r.Read()) break;
 if (r.NeedsMoreData) {
@@ -197,7 +219,7 @@ throw new System.FormatException($"null value for non-nullable member Id");
 }
 else
 {
-o.Id = System.Guid.Parse(Encoding.UTF8.GetString(r.ValueSpan));
+o.Id = System.Guid.Parse(r.ValueSpan);
 }
 if (!r.Read()) break;
 if (r.NeedsMoreData) {

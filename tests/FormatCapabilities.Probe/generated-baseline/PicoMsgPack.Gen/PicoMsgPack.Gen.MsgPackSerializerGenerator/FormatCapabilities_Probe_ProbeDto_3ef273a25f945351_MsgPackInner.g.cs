@@ -59,7 +59,7 @@ throw new System.FormatException($"Expected a floating-point number at offset {r
 obj.F = __v1;
 break;
 case 3:
-if (reader.TokenType != TokenType.String || !decimal.TryParse(Encoding.UTF8.GetString(reader.GetStringRaw()), System.Globalization.NumberStyles.Number & ~System.Globalization.NumberStyles.AllowThousands, System.Globalization.CultureInfo.InvariantCulture, out var __decv2)) throw new System.FormatException($"Invalid decimal at offset {reader.BytesConsumed}");
+if (reader.TokenType != TokenType.String || !decimal.TryParse(reader.GetStringRaw(), System.Globalization.NumberStyles.Number & ~System.Globalization.NumberStyles.AllowThousands, System.Globalization.CultureInfo.InvariantCulture, out var __decv2)) throw new System.FormatException($"Invalid decimal at offset {reader.BytesConsumed}");
 obj.D = __decv2;
 break;
 case 4:
