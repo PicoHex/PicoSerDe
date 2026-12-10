@@ -263,7 +263,11 @@ test or a fix, or the "fix" moves bytes nobody needed moved.
   with ten minutes of polling for the pages to turn 200. Two commands settle it: the CDN body is the truth
   (`curl -o /dev/null -w '%{http_code}' https://globalcdn.nuget.org/packages/<id>.<ver>.nupkg` -> 200 means
   published), and the index is the suspect (`.../v3-flatcontainer/<id>/index.json`). Clearing the http cache
-  or switching sources does not help: the redirect happens below NuGet. Reported independently by two
+  or switching sources does not help: the redirect happens below NuGet. **The CDN lags too, for a few
+  minutes**: after the `v2026.18.3` push both the pages and `globalcdn` answered 404 at T+0 while the
+  publish job had already logged `Your package was pushed` eleven times, and both turned 200 by T+5min -
+  so "the CDN is the truth" means once it has replicated, and the publish job's own log is the faster
+  answer to *did the push happen*. Reported independently by two
   downstream repositories (2026-12-09) after each hit the same wall restoring a fresh patch.
 - PowerShell 7 (`pwsh`) runs `scripts/*.ps1`; `dotnet` is 10.0.x (`global.json`), and the tool manifest is
   `dotnet-tools.json` (`dotnet tool restore` once per clone).
