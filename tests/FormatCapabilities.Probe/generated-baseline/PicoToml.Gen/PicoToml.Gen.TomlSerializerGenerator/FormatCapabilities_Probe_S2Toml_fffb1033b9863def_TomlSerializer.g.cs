@@ -63,7 +63,7 @@ throw new System.FormatException($"null value for non-nullable member D");
 }
 else
 {
-__item.D = decimal.Parse(Encoding.UTF8.GetString(r.ValueSpan), System.Globalization.CultureInfo.InvariantCulture);
+__item.D = decimal.Parse(r.ValueSpan, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture);
 }
 }
 else if (TextHelpers.Eq(__k, "F"u8)) {
@@ -165,7 +165,7 @@ throw new System.FormatException($"null value for non-nullable member D");
 }
 else
 {
-__item.D = decimal.Parse(Encoding.UTF8.GetString(r.ValueSpan), System.Globalization.CultureInfo.InvariantCulture);
+__item.D = decimal.Parse(r.ValueSpan, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture);
 }
 }
 else if (TextHelpers.Eq(__k, "F"u8)) {

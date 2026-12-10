@@ -1315,7 +1315,9 @@ public sealed class YamlSerializerGenerator : IIncrementalGenerator
                 s.Append(tgt);
                 s.Append('.');
                 s.Append(p.Name);
-                s.AppendLine(" = Guid.Parse(Encoding.UTF8.GetString(reader.ValueSpan));");
+                s.AppendLine(
+                    " = " + PicoSerDe.Gen.ScalarReadEmit.GuidParse("reader.ValueSpan") + ";"
+                );
                 break;
             case "dateonly":
                 s.Append(pad);
@@ -1336,11 +1338,18 @@ public sealed class YamlSerializerGenerator : IIncrementalGenerator
                 );
                 break;
             case "timespan":
+                PicoSerDe.Gen.ScalarReadEmit.EmitTimeSpanParse(
+                    s,
+                    pad,
+                    "reader.ValueSpan",
+                    "null",
+                    "__yamlSpan"
+                );
                 s.Append(pad);
                 s.Append(tgt);
                 s.Append('.');
                 s.Append(p.Name);
-                s.AppendLine(" = TimeSpan.Parse(Encoding.UTF8.GetString(reader.ValueSpan));");
+                s.AppendLine(" = __yamlSpan;");
                 break;
             case "enum":
                 s.Append(pad);
@@ -1361,7 +1370,13 @@ public sealed class YamlSerializerGenerator : IIncrementalGenerator
                 s.Append('.');
                 s.Append(p.Name);
                 s.AppendLine(
-                    " = decimal.Parse(Encoding.UTF8.GetString(reader.ValueSpan), CultureInfo.InvariantCulture);"
+                    " = "
+                        + PicoSerDe.Gen.ScalarReadEmit.DecimalParse(
+                            "reader.ValueSpan",
+                            "System.Globalization.NumberStyles.Number",
+                            "CultureInfo.InvariantCulture"
+                        )
+                        + ";"
                 );
                 break;
             case "object":
@@ -3644,7 +3659,9 @@ public sealed class YamlSerializerGenerator : IIncrementalGenerator
                 case "guid":
                     s.Append(pad);
                     EmitTgt();
-                    s.AppendLine(" = System.Guid.Parse(Encoding.UTF8.GetString(r.ValueSpan));");
+                    s.AppendLine(
+                        " = " + PicoSerDe.Gen.ScalarReadEmit.GuidParse("r.ValueSpan") + ";"
+                    );
                     break;
                 case "dateonly":
                     s.Append(pad);
@@ -3661,9 +3678,16 @@ public sealed class YamlSerializerGenerator : IIncrementalGenerator
                     );
                     break;
                 case "timespan":
+                    PicoSerDe.Gen.ScalarReadEmit.EmitTimeSpanParse(
+                        s,
+                        pad,
+                        "r.ValueSpan",
+                        "null",
+                        "__yamlSpan"
+                    );
                     s.Append(pad);
                     EmitTgt();
-                    s.AppendLine(" = System.TimeSpan.Parse(Encoding.UTF8.GetString(r.ValueSpan));");
+                    s.AppendLine(" = __yamlSpan;");
                     break;
                 case "enum":
                     s.Append(pad);
@@ -3680,7 +3704,13 @@ public sealed class YamlSerializerGenerator : IIncrementalGenerator
                     s.Append(pad);
                     EmitTgt();
                     s.AppendLine(
-                        " = decimal.Parse(Encoding.UTF8.GetString(r.ValueSpan), System.Globalization.CultureInfo.InvariantCulture);"
+                        " = "
+                            + PicoSerDe.Gen.ScalarReadEmit.DecimalParse(
+                                "r.ValueSpan",
+                                "System.Globalization.NumberStyles.Number",
+                                "System.Globalization.CultureInfo.InvariantCulture"
+                            )
+                            + ";"
                     );
                     break;
                 default:
@@ -3755,7 +3785,13 @@ public sealed class YamlSerializerGenerator : IIncrementalGenerator
                 s.Append(pad);
                 s.AppendLine(
                     lo
-                        + ".Add(decimal.Parse(Encoding.UTF8.GetString(r.ValueSpan), System.Globalization.CultureInfo.InvariantCulture));"
+                        + ".Add("
+                        + PicoSerDe.Gen.ScalarReadEmit.DecimalParse(
+                            "r.ValueSpan",
+                            "System.Globalization.NumberStyles.Number",
+                            "System.Globalization.CultureInfo.InvariantCulture"
+                        )
+                        + ");"
                 );
                 break;
             case "boolean":
@@ -3768,7 +3804,9 @@ public sealed class YamlSerializerGenerator : IIncrementalGenerator
                 break;
             case "guid":
                 s.Append(pad);
-                s.AppendLine(lo + ".Add(System.Guid.Parse(Encoding.UTF8.GetString(r.ValueSpan)));");
+                s.AppendLine(
+                    lo + ".Add(" + PicoSerDe.Gen.ScalarReadEmit.GuidParse("r.ValueSpan") + ");"
+                );
                 break;
             case "datetime":
                 s.Append(pad);
@@ -3781,11 +3819,15 @@ public sealed class YamlSerializerGenerator : IIncrementalGenerator
                 s.AppendLine(lo + ".Add(__edt);");
                 break;
             case "timespan":
-                s.Append(pad);
-                s.AppendLine(
-                    lo
-                        + ".Add(System.TimeSpan.Parse(Encoding.UTF8.GetString(r.ValueSpan), System.Globalization.CultureInfo.InvariantCulture));"
+                PicoSerDe.Gen.ScalarReadEmit.EmitTimeSpanParse(
+                    s,
+                    pad,
+                    "r.ValueSpan",
+                    "System.Globalization.CultureInfo.InvariantCulture",
+                    "__yamlSpan"
                 );
+                s.Append(pad);
+                s.AppendLine(lo + ".Add(__yamlSpan);");
                 break;
             case "dateonly":
                 s.Append(pad);

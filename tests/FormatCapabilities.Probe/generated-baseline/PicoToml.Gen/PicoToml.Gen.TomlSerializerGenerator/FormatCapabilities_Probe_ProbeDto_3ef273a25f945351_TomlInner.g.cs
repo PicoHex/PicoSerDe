@@ -28,7 +28,7 @@ throw new System.FormatException($"null value for non-nullable member D");
 }
 else
 {
-o.D = decimal.Parse(Encoding.UTF8.GetString(r.ValueSpan), System.Globalization.CultureInfo.InvariantCulture);
+o.D = decimal.Parse(r.ValueSpan, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture);
 }
 }
 else if (TextHelpers.Eq(k, "F"u8)) {

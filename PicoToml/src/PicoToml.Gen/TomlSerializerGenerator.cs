@@ -592,9 +592,8 @@ public sealed class TomlSerializerGenerator : IIncrementalGenerator
                 s.AppendLine("            o[__dk] = __dv;");
                 break;
             case "guid":
-                s.AppendLine("            var __raw = Encoding.UTF8.GetString(r.ValueSpan);");
                 s.AppendLine(
-                    "            System.Guid.TryParse(__raw, out var __dv); o[__dk] = __dv;"
+                    "            PicoSerDe.Gen.ScalarReadEmit.TryParse(r.ValueSpan, out var __dv); o[__dk] = __dv;"
                 );
                 break;
             case "object":
@@ -2349,9 +2348,9 @@ public sealed class TomlSerializerGenerator : IIncrementalGenerator
             case "guid":
                 s.AppendLine();
                 s.Append(pad);
-                s.AppendLine("    var __raw = Encoding.UTF8.GetString(r.ValueSpan);");
-                s.Append(pad);
-                s.AppendLine("    System.Guid.TryParse(__raw, out var __dv);");
+                s.AppendLine(
+                    "    PicoSerDe.Gen.ScalarReadEmit.TryParse(r.ValueSpan, out var __dv);"
+                );
                 s.Append(pad);
                 s.Append("    ");
                 s.Append(tgt);
@@ -2362,10 +2361,14 @@ public sealed class TomlSerializerGenerator : IIncrementalGenerator
             case "decimal":
                 s.AppendLine();
                 s.Append(pad);
-                s.AppendLine("    var __raw = Encoding.UTF8.GetString(r.ValueSpan);");
-                s.Append(pad);
                 s.AppendLine(
-                    "    decimal.TryParse(__raw, System.Globalization.CultureInfo.InvariantCulture, out var __dv);"
+                    "    "
+                        + PicoSerDe.Gen.ScalarReadEmit.DecimalParse(
+                            "r.ValueSpan",
+                            "System.Globalization.NumberStyles.Number",
+                            "System.Globalization.CultureInfo.InvariantCulture"
+                        )
+                        + ", out var __dv);"
                 );
                 s.Append(pad);
                 s.Append("    ");
@@ -2402,10 +2405,17 @@ public sealed class TomlSerializerGenerator : IIncrementalGenerator
                 break;
             case "timespan":
                 s.AppendLine();
+                PicoSerDe.Gen.ScalarReadEmit.EmitTimeSpanTryParse(
+                    s,
+                    pad + "    ",
+                    "r.ValueSpan",
+                    "null",
+                    "__dv",
+                    "__dvOk"
+                );
                 s.Append(pad);
-                s.AppendLine("    var __raw = Encoding.UTF8.GetString(r.ValueSpan);");
-                s.Append(pad);
-                s.AppendLine("    System.TimeSpan.TryParse(__raw, out var __dv);");
+                s.Append("    ");
+                s.AppendLine("_ = __dvOk;");
                 s.Append(pad);
                 s.Append("    ");
                 s.Append(tgt);
@@ -3084,7 +3094,9 @@ public sealed class TomlSerializerGenerator : IIncrementalGenerator
                     s.Append(tgt);
                     s.Append('.');
                     s.Append(p.Name);
-                    s.AppendLine(" = System.Guid.Parse(Encoding.UTF8.GetString(r.ValueSpan));");
+                    s.AppendLine(
+                        " = " + PicoSerDe.Gen.ScalarReadEmit.GuidParse("r.ValueSpan") + ";"
+                    );
                     break;
                 case "dateonly":
                     s.Append(pad);
@@ -3109,10 +3121,14 @@ public sealed class TomlSerializerGenerator : IIncrementalGenerator
                     s.AppendLine(" = __timeOnly;");
                     break;
                 case "timespan":
-                    s.Append(pad);
-                    s.AppendLine("var __raw = Encoding.UTF8.GetString(r.ValueSpan);");
-                    s.Append(pad);
-                    s.AppendLine("System.TimeSpan.TryParse(__raw, out var __timeSpan);");
+                    PicoSerDe.Gen.ScalarReadEmit.EmitTimeSpanTryParse(
+                        s,
+                        pad,
+                        "r.ValueSpan",
+                        "null",
+                        "__timeSpan",
+                        "__timeSpanOk"
+                    );
                     s.Append(pad);
                     s.Append(tgt);
                     s.Append('.');
@@ -3125,7 +3141,13 @@ public sealed class TomlSerializerGenerator : IIncrementalGenerator
                     s.Append('.');
                     s.Append(p.Name);
                     s.AppendLine(
-                        " = decimal.Parse(Encoding.UTF8.GetString(r.ValueSpan), System.Globalization.CultureInfo.InvariantCulture);"
+                        " = "
+                            + PicoSerDe.Gen.ScalarReadEmit.DecimalParse(
+                                "r.ValueSpan",
+                                "System.Globalization.NumberStyles.Number",
+                                "System.Globalization.CultureInfo.InvariantCulture"
+                            )
+                            + ";"
                     );
                     break;
                 case "enum":

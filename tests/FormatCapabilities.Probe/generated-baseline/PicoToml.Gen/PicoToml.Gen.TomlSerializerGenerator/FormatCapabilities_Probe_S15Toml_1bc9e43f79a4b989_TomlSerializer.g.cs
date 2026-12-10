@@ -37,7 +37,7 @@ throw new System.FormatException($"null value for non-nullable member D");
 }
 else
 {
-o.D = decimal.Parse(Encoding.UTF8.GetString(r.ValueSpan), System.Globalization.CultureInfo.InvariantCulture);
+o.D = decimal.Parse(r.ValueSpan, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture);
 }
 }
 else if (TextHelpers.Eq(k, "F"u8)) {
@@ -60,7 +60,7 @@ throw new System.FormatException($"null value for non-nullable member Id");
 }
 else
 {
-o.Id = System.Guid.Parse(Encoding.UTF8.GetString(r.ValueSpan));
+o.Id = System.Guid.Parse(r.ValueSpan);
 }
 }
 break;
@@ -84,8 +84,18 @@ throw new System.FormatException($"null value for non-nullable member Span");
 }
 else
 {
-var __raw = Encoding.UTF8.GetString(r.ValueSpan);
-System.TimeSpan.TryParse(__raw, out var __timeSpan);
+System.TimeSpan __timeSpan;
+bool __timeSpanOk;
+if (r.ValueSpan.Length <= 128)
+{
+System.Span<char> __timeSpanChars = stackalloc char[128];
+int __timeSpanLen = System.Text.Encoding.UTF8.GetChars(r.ValueSpan, __timeSpanChars);
+__timeSpanOk = System.TimeSpan.TryParse(__timeSpanChars.Slice(0, __timeSpanLen), null, out __timeSpan);
+}
+else
+{
+__timeSpanOk = System.TimeSpan.TryParse(System.Text.Encoding.UTF8.GetString(r.ValueSpan), null, out __timeSpan);
+}
 o.Span = __timeSpan;
 }
 }
@@ -131,7 +141,7 @@ throw new System.FormatException($"null value for non-nullable member D");
 }
 else
 {
-o.D = decimal.Parse(Encoding.UTF8.GetString(r.ValueSpan), System.Globalization.CultureInfo.InvariantCulture);
+o.D = decimal.Parse(r.ValueSpan, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture);
 }
 }
 else if (TextHelpers.Eq(k, "F"u8)) {
@@ -154,7 +164,7 @@ throw new System.FormatException($"null value for non-nullable member Id");
 }
 else
 {
-o.Id = System.Guid.Parse(Encoding.UTF8.GetString(r.ValueSpan));
+o.Id = System.Guid.Parse(r.ValueSpan);
 }
 }
 break;
@@ -178,8 +188,18 @@ throw new System.FormatException($"null value for non-nullable member Span");
 }
 else
 {
-var __raw = Encoding.UTF8.GetString(r.ValueSpan);
-System.TimeSpan.TryParse(__raw, out var __timeSpan);
+System.TimeSpan __timeSpan;
+bool __timeSpanOk;
+if (r.ValueSpan.Length <= 128)
+{
+System.Span<char> __timeSpanChars = stackalloc char[128];
+int __timeSpanLen = System.Text.Encoding.UTF8.GetChars(r.ValueSpan, __timeSpanChars);
+__timeSpanOk = System.TimeSpan.TryParse(__timeSpanChars.Slice(0, __timeSpanLen), null, out __timeSpan);
+}
+else
+{
+__timeSpanOk = System.TimeSpan.TryParse(System.Text.Encoding.UTF8.GetString(r.ValueSpan), null, out __timeSpan);
+}
 o.Span = __timeSpan;
 }
 }
