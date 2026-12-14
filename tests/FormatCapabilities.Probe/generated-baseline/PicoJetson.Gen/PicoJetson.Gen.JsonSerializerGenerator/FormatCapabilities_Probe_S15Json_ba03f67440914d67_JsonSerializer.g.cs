@@ -233,7 +233,7 @@ throw __PicoSerDe_ColdJson_FormatCapabilities_Probe.Err("Expected String value f
 }
 var __rawBytes = reader.GetStringRaw();
 System.TimeSpan __timeSpanValue;
-bool __timeSpanValueOk = __PicoSerDe_TimeSpanSpanRead_Json.TryParse(__rawBytes, null, out __timeSpanValue);
+bool __timeSpanValueOk = __PicoSerDe_TimeSpanSpanRead_Json_FormatCapabilities_Probe.TryParse(__rawBytes, null, out __timeSpanValue);
 if (!__timeSpanValueOk)
 throw __PicoSerDe_ColdJson_FormatCapabilities_Probe.Err("Expected a TimeSpan value for property \"Span\" at offset ", reader.BytesConsumed);
 result.Span = __timeSpanValue;

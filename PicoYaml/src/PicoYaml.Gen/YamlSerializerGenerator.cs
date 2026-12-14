@@ -416,14 +416,17 @@ public sealed class YamlSerializerGenerator : IIncrementalGenerator
 
     /// <summary>
     /// This format's own name for the emitted TimeSpan span-read helper
-    /// (<see cref="ScalarReadEmit.TimeSpanHelperSource"/>). Format-specific because a consumer assembly
-    /// can reference both PicoYaml and PicoJetson, and both would otherwise declare the same `internal`
-    /// class - CS0101.
+    /// (<see cref="ScalarReadEmit.TimeSpanHelperSource"/>). Derived, not spelled, because BOTH
+    /// scoping suffixes belong in it and both are real collisions: the format tag stops CS0101 when
+    /// one consumer assembly references two formats' analyzers, and the assembly scope stops CS0436
+    /// when a library granting <c>InternalsVisibleTo</c> and its consumer each generate a helper.
     /// </summary>
-    private const string TimeSpanHelperScopedClass = ScalarReadEmit.TimeSpanHelperClass + "_Yaml";
+    private static string TimeSpanHelperScopedClass =>
+        ScalarReadEmit.TimeSpanHelperClassFor("Yaml");
 
     /// <summary>The hintName of the one file that declares the helper for the whole assembly.</summary>
-    private const string TimeSpanHelperHintName = "PicoSerDeTimeSpanSpanRead_Yaml.g.cs";
+    private static string TimeSpanHelperHintName =>
+        ScalarReadEmit.TimeSpanHelperHintNameFor("Yaml");
 
     /// <summary>
     /// Points this file's TimeSpan call sites at this format's helper: the emitters write one plain

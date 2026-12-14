@@ -569,14 +569,31 @@ public class ScalarSpanReadEquivalenceTests
         });
     }
 
-    /// <summary>The same line from the emitted helper, called directly (it is internal to this assembly).</summary>
+    /// <summary>
+    /// The same line from the emitted helper, called directly (it is internal to this assembly).
+    /// <para>
+    /// The name is spelled out, not resolved by reflection, so a rename is a COMPILE error here rather
+    /// than a search that quietly finds nothing. Its assembly suffix
+    /// (<c>_PicoSerDe_Integration_Tests</c> — this project's assembly name, sanitized the way
+    /// <c>GenPipeline.AssemblyName</c> does it) is the CS0436 fix: without it a library granting
+    /// <c>InternalsVisibleTo</c> and its consumer each declare an <c>internal</c> class of one name in
+    /// the global namespace, and the compiler silently picks one copy.
+    /// </para>
+    /// </summary>
     static string HelperSpanRead(byte[] utf8, bool tryParse)
     {
         return Oracle(() =>
         {
             if (!tryParse)
-                return __PicoSerDe_TimeSpanSpanRead_Toml.Parse(utf8, null);
-            return __PicoSerDe_TimeSpanSpanRead_Toml.TryParse(utf8, null, out var value)
+                return __PicoSerDe_TimeSpanSpanRead_Toml_PicoSerDe_Integration_Tests.Parse(
+                    utf8,
+                    null
+                );
+            return __PicoSerDe_TimeSpanSpanRead_Toml_PicoSerDe_Integration_Tests.TryParse(
+                utf8,
+                null,
+                out var value
+            )
                 ? value
                 : throw new FormatException();
         });

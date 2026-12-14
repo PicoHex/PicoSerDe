@@ -94,7 +94,7 @@ case 3:
 System.TimeSpan __ts5;
 if (reader.TokenType == TokenType.String)
 {
-bool __tsOk5 = __PicoSerDe_TimeSpanSpanRead_MsgPack.TryParse(reader.GetStringRaw(), System.Globalization.CultureInfo.InvariantCulture, out __ts5);
+bool __tsOk5 = __PicoSerDe_TimeSpanSpanRead_MsgPack_FormatCapabilities_Probe.TryParse(reader.GetStringRaw(), System.Globalization.CultureInfo.InvariantCulture, out __ts5);
 if (!__tsOk5) throw new System.FormatException($"Invalid TimeSpan at offset {reader.BytesConsumed}");
 }
 else if (reader.TokenType is TokenType.Int32 or TokenType.Int64 or TokenType.UInt8 or TokenType.UInt16 or TokenType.UInt32 or TokenType.UInt64)
@@ -203,7 +203,7 @@ case 3:
 System.TimeSpan __ts11;
 if (reader.TokenType == TokenType.String)
 {
-bool __tsOk11 = __PicoSerDe_TimeSpanSpanRead_MsgPack.TryParse(reader.GetStringRaw(), System.Globalization.CultureInfo.InvariantCulture, out __ts11);
+bool __tsOk11 = __PicoSerDe_TimeSpanSpanRead_MsgPack_FormatCapabilities_Probe.TryParse(reader.GetStringRaw(), System.Globalization.CultureInfo.InvariantCulture, out __ts11);
 if (!__tsOk11) throw new System.FormatException($"Invalid TimeSpan at offset {reader.BytesConsumed}");
 }
 else if (reader.TokenType is TokenType.Int32 or TokenType.Int64 or TokenType.UInt8 or TokenType.UInt16 or TokenType.UInt32 or TokenType.UInt64)

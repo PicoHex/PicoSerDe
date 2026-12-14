@@ -68,11 +68,19 @@ public class TimeSpanListReadStackDepthTests
     /// <b>compiled</b> type, not on the generator's text, so a generator that stopped writing it fails
     /// here instead of waiting for a user's long list to kill their process.
     /// </summary>
+    [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage(
+        "Trimming",
+        "IL2075",
+        Justification = "The helper is resolved by a name the generator derives from this assembly's "
+            + "own name, and it is not reachable-by-reflection-only: the generated reader calls both "
+            + "overloads from its own body, so trimming cannot remove them. The lookup exists to read "
+            + "back [MethodImpl(NoInlining)] as the runtime sees it."
+    )]
     [Test]
     public async Task TheEmittedHelper_CarriesNoInlining_OnBothOverloads()
     {
         var helper = typeof(TimeSpanListReadStackDepthTests).Assembly.GetType(
-            "__PicoSerDe_TimeSpanSpanRead_Json",
+            ExpectedHelperName(),
             throwOnError: false
         );
 
@@ -81,7 +89,8 @@ public class TimeSpanListReadStackDepthTests
             .IsNotNull()
             .Because(
                 "this assembly deserializes a JSON TimeSpan, so its generated code must carry the "
-                    + "assembly-wide helper; without it the reader has no way to release the buffer"
+                    + $"assembly-wide helper under {ExpectedHelperName()}; without it the reader has no "
+                    + "way to release the buffer"
             );
 
         foreach (var overload in new[] { "Parse", "TryParse" })
@@ -99,9 +108,27 @@ public class TimeSpanListReadStackDepthTests
                 .That(flags.HasFlag(System.Reflection.MethodImplAttributes.NoInlining))
                 .IsTrue()
                 .Because(
-                    $"__PicoSerDe_TimeSpanSpanRead_Json.{overload} carries {flags}; an inlined helper returns the stackalloc to the "
-                        + "calling reader's frame and a long enough List<TimeSpan> overflows the stack again"
+                    $"{ExpectedHelperName()}.{overload} carries {flags}; an inlined helper returns the "
+                        + "stackalloc to the calling reader's frame and a long enough List<TimeSpan> "
+                        + "overflows the stack again"
                 );
         }
     }
+
+    /// <summary>
+    /// The exact type name this assembly's generated helper must have — <b>including the assembly
+    /// scope</b>. That suffix is not decoration: <c>internal</c> is not invisible to a consumer the
+    /// library grants <c>InternalsVisibleTo</c>, so a name that named only the format
+    /// (<c>__PicoSerDe_TimeSpanSpanRead_Json</c>) was declared by the library AND by this test project
+    /// under one name — CS0436, a warning, with the compiler silently picking one copy. The scope is
+    /// derived the way the generator derives it (<c>GenPipeline.AssemblyName</c>: '.', '-' and ' ' →
+    /// '_'), so this is a statement about THIS assembly rather than a copy of a constant.
+    /// </summary>
+    static string ExpectedHelperName() =>
+        "__PicoSerDe_TimeSpanSpanRead_Json_"
+        + typeof(TimeSpanListReadStackDepthTests)
+            .Assembly.GetName()
+            .Name!.Replace('.', '_')
+            .Replace('-', '_')
+            .Replace(' ', '_');
 }

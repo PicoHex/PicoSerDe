@@ -78,7 +78,7 @@ throw new System.FormatException($"null value for non-nullable member Span");
 }
 else
 {
-System.TimeSpan __yamlSpan = __PicoSerDe_TimeSpanSpanRead_Yaml.Parse(r.ValueSpan, null);
+System.TimeSpan __yamlSpan = __PicoSerDe_TimeSpanSpanRead_Yaml_FormatCapabilities_Probe.Parse(r.ValueSpan, null);
 o.Span = __yamlSpan;
 }
 if (!r.Read()) break;
@@ -183,7 +183,7 @@ throw new System.FormatException($"null value for non-nullable member Span");
 }
 else
 {
-System.TimeSpan __yamlSpan = __PicoSerDe_TimeSpanSpanRead_Yaml.Parse(r.ValueSpan, null);
+System.TimeSpan __yamlSpan = __PicoSerDe_TimeSpanSpanRead_Yaml_FormatCapabilities_Probe.Parse(r.ValueSpan, null);
 o.Span = __yamlSpan;
 }
 if (!r.Read()) break;

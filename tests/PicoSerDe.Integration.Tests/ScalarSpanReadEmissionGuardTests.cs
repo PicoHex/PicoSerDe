@@ -158,6 +158,14 @@ public class ScalarSpanReadEmissionGuardTests
     // that carries [MethodImpl(NoInlining)] for a reason worth restating: an inlined helper puts its
     // frame back in the caller's method, and the defect returns byte for byte. So the pin is two-sided
     // — no reader owns the buffer, and the helper that does exists and says NoInlining.
+    //
+    // And its NAME carries the assembly, which is the second half and the one a first version got
+    // wrong: `__PicoSerDe_TimeSpanSpanRead_<format>` named only the format, so a library granting
+    // `InternalsVisibleTo` and its consumer each declared a class of that one name in the global
+    // namespace - CS0436, a warning, with the compiler silently picking one copy. The suffix is the
+    // same fix 18.1 made for `__PicoSerDe_ColdJson_<asm>`; the positive control below pins that the
+    // emitted file name and the class name agree, and that both end in the assembly they were
+    // generated into.
 
     /// <summary>
     /// The file name stem every TimeSpan span-read helper file starts with. Spelled once: the negative
@@ -165,6 +173,15 @@ public class ScalarSpanReadEmissionGuardTests
     /// about which files they are talking about.
     /// </summary>
     const string TimeSpanHelperFileStem = "PicoSerDeTimeSpanSpanRead_";
+
+    /// <summary>
+    /// The assembly every file of this baseline was generated into — the probe's assembly name,
+    /// sanitized the way <c>GenPipeline.AssemblyName</c> does it. The emitted helper's name and its
+    /// file name both end in it; without that suffix one helper name is declared by every assembly
+    /// that deserializes a TimeSpan, which is CS0436 the moment a library grants
+    /// <c>InternalsVisibleTo</c> to its consumer.
+    /// </summary>
+    const string BaselineAssemblyScope = "FormatCapabilities_Probe";
 
     [Test]
     public async Task NoGeneratedReader_ReservesTheTimeSpanBufferInItsOwnFrame()
@@ -216,6 +233,33 @@ public class ScalarSpanReadEmissionGuardTests
         {
             var text = File.ReadAllText(helper);
             var name = Path.GetFileName(helper);
+
+            // The class name IS the file name: `PicoSerDe<X>.g.cs` declares `__PicoSerDe<X>`. Pinning
+            // the two against each other is what makes this about the NAME rather than about a string
+            // somebody typed twice, and the assembly scope is in both, so a rename that reaches only
+            // one of them breaks here instead of shipping.
+            await Assert
+                .That(name)
+                .EndsWith("_" + BaselineAssemblyScope + ".g.cs", StringComparison.Ordinal)
+                .Because(
+                    $"{name} must end in the assembly it was generated into ({BaselineAssemblyScope}): "
+                        + "a helper named for the format alone is declared by every assembly using that "
+                        + "format, which is CS0436 under InternalsVisibleTo - a warning, and the "
+                        + "compiler silently picks one copy"
+                );
+
+            // The emitted file name and the emitted class name are the same name: the file drops the
+            // leading `__` and inserts nothing, the class keeps `__PicoSerDe_` - so the tail after
+            // `PicoSerDe` is identical in both, assembly scope included.
+            var tail = name["PicoSerDe".Length..^".g.cs".Length];
+            var declaredClass = "__PicoSerDe_" + tail;
+            await Assert
+                .That(text)
+                .Contains("internal static class " + declaredClass)
+                .Because(
+                    $"{name} must declare the class its file name names ({declaredClass}) - the two "
+                        + "places the name is written have to agree, and the assembly scope is in both"
+                );
 
             await Assert
                 .That(Count(text, "MethodImplOptions.NoInlining"))

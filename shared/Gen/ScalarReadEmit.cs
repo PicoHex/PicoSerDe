@@ -104,23 +104,109 @@ internal static class ScalarReadEmit
     /// `JsonSerializerGenerator` already uses for its cold-throw helper (`__PicoSerDe_ColdJson`), for
     /// the same reason and with the same one-per-assembly bookkeeping.
     /// </para>
+    /// <para>
+    /// <b>And why the emitted name carries the FORMAT <i>and</i> the ASSEMBLY.</b> Two axes, two
+    /// collisions, both of them real:
+    /// <list type="bullet">
+    /// <item>
+    /// <b>Format</b> — one consumer assembly can reference both PicoJetson and PicoYaml, and two
+    /// analyzers can emit into it. Two <c>internal</c> declarations of one name in one assembly is
+    /// CS0101, so the format tag is part of the name.
+    /// </item>
+    /// <item>
+    /// <b>Assembly</b> — <c>internal</c> is not "invisible outside this assembly": a library that
+    /// grants <c>InternalsVisibleTo</c> hands its internals to its consumer, and the consumer's
+    /// compilation then sees BOTH its own generated helper and the library's under one name in the
+    /// global namespace. That is CS0436 — a WARNING, with the compiler silently picking one copy, so
+    /// the byte-identical copies hid it and the first edit to the helper would have made the
+    /// consumer run the stale one with nothing red anywhere. The format tag does not fix that: every
+    /// assembly using JSON emits the same <c>…_Json</c>. This is the defect 18.1 fixed for
+    /// <c>__PicoSerDe_ColdJson_&lt;asm&gt;</c> and 18.2 for the helper namespaces, and the assembly
+    /// suffix here is the same fix, spelled the same way — see
+    /// <c>JsonSerializerGenerator.ColdHelperScopedClass</c>.
+    /// </item>
+    /// </list>
+    /// </para>
     /// </summary>
     public const int CharBudget = 128;
 
     /// <summary>
-    /// The name every emitted call site uses, before <see cref="ScopeTimeSpanCalls"/> points it at
-    /// the format's own copy. Left format-agnostic on purpose: the emitters write one spelling, and
-    /// the scoping happens on the text that is about to be handed to <c>AddSource</c> — the same
-    /// division of labour as the cold-throw helper.
+    /// The format- and assembly-agnostic stem. It is NOT a class name on its own and is never
+    /// emitted: everything that declares or calls the helper goes through
+    /// <see cref="TimeSpanHelperClassFor"/>, which is the one place the two scoping suffixes are
+    /// derived.
     /// </summary>
-    public const string TimeSpanHelperClass = "__PicoSerDe_TimeSpanSpanRead";
+    public const string TimeSpanHelperStem = "__PicoSerDe_TimeSpanSpanRead";
+
+    /// <summary>
+    /// The name every emitted call site is written with, before <see cref="ScopeTimeSpanCalls"/>
+    /// points it at the format's own copy: <c>&lt;stem&gt;_&lt;asm&gt;</c>. Left format-agnostic on
+    /// purpose — the emitters write one spelling and the format tag is added on the text about to be
+    /// handed to <c>AddSource</c>, the same division of labour as the cold-throw helper.
+    /// <para>
+    /// It is a property and not a <c>const</c> because it is derived from the compilation being
+    /// emitted (<c>GenInfrastructure.AssemblyPrefix</c>), which is per-compilation state: a constant
+    /// spelling is the very thing that produced CS0436.
+    /// </para>
+    /// </summary>
+    public static string TimeSpanHelperClass => TimeSpanHelperStem + "_" + AssemblyScope;
 
     /// <summary>
     /// What a call site looks like in emitted text. Used to decide whether a compilation needs the
     /// helper file at all, so it must match what the emitters write — including the trailing dot,
     /// which keeps a mention of the class name in a comment from counting as a call.
     /// </summary>
-    public const string TimeSpanHelperCall = TimeSpanHelperClass + ".";
+    public static string TimeSpanHelperCall => TimeSpanHelperClass + ".";
+
+    /// <summary>
+    /// The class actually declared in the emitted file for <paramref name="formatTag"/>:
+    /// <c>&lt;stem&gt;_&lt;format&gt;_&lt;asm&gt;</c> — the shape of
+    /// <c>__PicoSerDe_ColdJson_&lt;asm&gt;</c>, with the format tag in the middle because the format
+    /// axis already existed and this adds the second one.
+    /// </summary>
+    public static string TimeSpanHelperClassFor(string formatTag) =>
+        TimeSpanHelperStem + "_" + formatTag + "_" + AssemblyScope;
+
+    /// <summary>
+    /// The <c>hintName</c> of the one file that declares the helper for the whole assembly. It
+    /// carries the same two suffixes as the class name so the emitted file name says which assembly's
+    /// copy it is — the file name is what a <c>-p:EmitCompilerGeneratedFiles</c> diff shows, and a
+    /// diff that cannot tell two assemblies' copies apart is how the collision went unnoticed.
+    /// </summary>
+    public static string TimeSpanHelperHintNameFor(string formatTag) =>
+        "PicoSerDeTimeSpanSpanRead_" + formatTag + "_" + AssemblyScope + ".g.cs";
+
+    /// <summary>
+    /// The assembly half of the emitted name, read out of <see cref="GenInfrastructure.AssemblyPrefix"/>: that
+    /// prefix is <c>__PicoSerDe_&lt;sanitized assembly name&gt;</c> and is already the discriminator
+    /// the helper namespaces use, so the class name and the namespace say the same thing instead of
+    /// inventing a second convention. The name rather than a hash of it: two assemblies with one name
+    /// cannot both be referenced from a single compilation, so it already discriminates, and it keeps
+    /// the emitted text readable.
+    /// <para>
+    /// <b>The fallback, and why it is spelled out instead of guessed.</b> A null prefix would mean
+    /// "emitted outside any assembly-scoped output", and there is no other per-compilation fact this
+    /// file can read. <c>Unknown</c> is that case stated rather than hidden: it makes the emitted name
+    /// deterministic (the same compilation always emits the same bytes, which the byte-for-byte
+    /// baseline gate needs) and it is obviously not an assembly name, so a collision it would cause is
+    /// findable rather than plausible. It matches <c>ColdHelperScopedClass</c>'s own fallback for the
+    /// same reason. Today it is unreachable for all four formats that emit this helper: every one of
+    /// them registers through <c>GenPipeline.RegisterAssemblyScopedTypesOutput</c>, which sets the
+    /// prefix from the compilation's assembly name before calling <c>emitAll</c>.
+    /// </para>
+    /// </summary>
+    private static string AssemblyScope
+    {
+        get
+        {
+            var prefix = GenInfrastructure.AssemblyPrefix;
+            return
+                prefix is { Length: > 0 }
+                && prefix.StartsWith("__PicoSerDe_", StringComparison.Ordinal)
+                ? prefix.Substring("__PicoSerDe_".Length)
+                : "Unknown";
+        }
+    }
 
     /// <summary>
     /// Emits a read that leaves the value in <paramref name="local"/> and throws whatever the string
@@ -190,6 +276,8 @@ internal static class ScalarReadEmit
     /// Points every TimeSpan call site in <paramref name="text"/> at this format's copy of the helper.
     /// One pass here rather than a name parameter on every emitter: the call sites are written with
     /// the plain <see cref="TimeSpanHelperClass"/>, so a reader of the generators meets one spelling.
+    /// The placeholder already carries the assembly scope, so this replacement only ever adds the
+    /// format tag — the assembly half of the name is the same on both sides of it.
     /// </summary>
     public static string ScopeTimeSpanCalls(string text, string scopedClass) =>
         text.Contains(TimeSpanHelperCall, StringComparison.Ordinal)
@@ -200,10 +288,12 @@ internal static class ScalarReadEmit
     /// The helper, as a generated source file of its own — ONE per compilation per format, added only
     /// when some emitted file calls it.
     /// <para>
-    /// <paramref name="scopedClass"/> is the format's own name for the class. It has to be distinct
-    /// per format because two analyzers can emit into one consumer assembly (a project that
-    /// serializes both JSON and YAML); two <c>internal</c> declarations of one name in one assembly
-    /// is CS0101.
+    /// <paramref name="scopedClass"/> is the format's own name for the class, built by
+    /// <see cref="TimeSpanHelperClassFor"/>: <c>&lt;stem&gt;_&lt;format&gt;_&lt;asm&gt;</c>. It has to
+    /// be distinct per FORMAT because two analyzers can emit into one consumer assembly (a project
+    /// that serializes both JSON and YAML — CS0101 for two <c>internal</c> declarations of one name),
+    /// and distinct per ASSEMBLY because <c>internal</c> + <c>InternalsVisibleTo</c> puts the
+    /// library's copy and the consumer's own copy in one compilation (CS0436).
     /// </para>
     /// <para>
     /// The two methods are byte-for-byte the block the emitters used to write at the call site —

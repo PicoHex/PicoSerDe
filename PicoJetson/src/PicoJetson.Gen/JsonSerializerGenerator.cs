@@ -1651,14 +1651,19 @@ public sealed class JsonSerializerGenerator : IIncrementalGenerator
     /// </summary>
     /// <summary>
     /// This format's own name for the emitted TimeSpan span-read helper
-    /// (<see cref="ScalarReadEmit.TimeSpanHelperSource"/>). Format-specific because a consumer assembly
-    /// can reference both PicoJetson and PicoYaml, and both would otherwise declare the same `internal`
-    /// class — CS0101.
+    /// (<see cref="ScalarReadEmit.TimeSpanHelperSource"/>). Derived, not spelled, because BOTH
+    /// scoping suffixes belong in it and both are real collisions: the format tag stops CS0101 when
+    /// one consumer assembly references two formats' analyzers, and the assembly scope stops CS0436
+    /// when a library granting <c>InternalsVisibleTo</c> and its consumer each generate a helper.
+    /// Same shape, same reason and same home as <see cref="ColdHelperScopedClass"/> — the name is
+    /// derived from <c>GenInfrastructure.AssemblyPrefix</c>, which is why it cannot be a const.
     /// </summary>
-    private const string TimeSpanHelperScopedClass = ScalarReadEmit.TimeSpanHelperClass + "_Json";
+    private static string TimeSpanHelperScopedClass =>
+        ScalarReadEmit.TimeSpanHelperClassFor("Json");
 
     /// <summary>The hintName of the one file that declares the helper for the whole assembly.</summary>
-    private const string TimeSpanHelperHintName = "PicoSerDeTimeSpanSpanRead_Json.g.cs";
+    private static string TimeSpanHelperHintName =>
+        ScalarReadEmit.TimeSpanHelperHintNameFor("Json");
 
     /// <summary>
     /// Points this file's TimeSpan call sites at this format's helper. Same division of labour as

@@ -173,7 +173,7 @@ public class JsonFusedElementEmissionTests
                 .Contains(
                     name == ColdHelperFile
                         ? "internal static class __PicoSerDe_ColdJson"
-                        : "internal static class __PicoSerDe_TimeSpanSpanRead_Json"
+                        : "internal static class __PicoSerDe_TimeSpanSpanRead_Json_FormatCapabilities_Probe"
                 );
             await Assert.That(text).Contains("MethodImplOptions.NoInlining");
 
@@ -192,8 +192,20 @@ public class JsonFusedElementEmissionTests
     private static readonly string[] NonIoGeneratedFiles =
     [
         ColdHelperFile,
-        "PicoSerDeTimeSpanSpanRead_Json.g.cs",
+        // The TimeSpan span-read helper. Since the CS0436 fix its emitted name carries the assembly
+        // it was generated into — here the probe, whose assembly name is `FormatCapabilities.Probe`,
+        // sanitized the way `GenPipeline.AssemblyName` does it — so the file name is that name too.
+        TimeSpanHelperFile,
     ];
+
+    /// <summary>
+    /// The TimeSpan span-read helper's emitted file name for the probe assembly, spelled once. The
+    /// assembly suffix is not decoration: without it every assembly using JSON emitted one name, and a
+    /// library granting <c>InternalsVisibleTo</c> plus its consumer then see two <c>internal</c>
+    /// declarations of it — CS0436, a warning, with the compiler silently picking one.
+    /// </summary>
+    private const string TimeSpanHelperFile =
+        "PicoSerDeTimeSpanSpanRead_Json_FormatCapabilities_Probe.g.cs";
 
     /// <summary>The cold-path throw helper's file name, spelled once.</summary>
     private const string ColdHelperFile = "PicoSerDeJson_ColdHelper.g.cs";
