@@ -11,6 +11,7 @@ using DefaultLiterals = PicoSerDe.Gen.DefaultLiterals;
 using FusedEmit = PicoSerDe.Gen.FusedEmit;
 using GenPipeline = PicoSerDe.Gen.GenPipeline;
 using PropertyInfo = PicoSerDe.Gen.PropertyInfo;
+using ScalarReadEmit = PicoSerDe.Gen.ScalarReadEmit;
 using TypeInfo = PicoSerDe.Gen.TypeInfo;
 
 [Generator(LanguageNames.CSharp)]
@@ -228,7 +229,8 @@ public sealed class JsonSerializerGenerator : IIncrementalGenerator
         CtorParamInfo[]? ctorParams = PicoSerDe.Gen.GenInfrastructure.DetectPrimaryConstructor(
             namedType2,
             Config.FormatTag
-        ) is { } primaryParams
+        )
+            is { } primaryParams
             ? primaryParams.ToArray()
             : null;
 
@@ -317,6 +319,13 @@ public sealed class JsonSerializerGenerator : IIncrementalGenerator
         // "needed" into the next run. A local dies with the callback by construction.
         var coldHelperUsed = false;
 
+        // The same question, for the TimeSpan span-read helper. `stackalloc char[128]` must never be
+        // written into a generated reader's own frame: a stackalloc is reclaimed when its METHOD returns,
+        // so inside a per-element loop it reserves its bytes once per element for the whole loop and a
+        // long enough list kills the process (ScalarReadEmit, v2026.18.4). The read is a call into ONE
+        // assembly-wide [MethodImpl(NoInlining)] helper instead. A LOCAL, for the reason above.
+        var timeSpanHelperUsed = false;
+
         // Collect all unique nested object types (M×N dedup: emit once, reference from parents)
         var nestedTypes = new Dictionary<string, ImmutableArray<PropertyInfo>>();
         // Collect nested types (silently skip malformed/empty TypeInfos —
@@ -401,15 +410,26 @@ public sealed class JsonSerializerGenerator : IIncrementalGenerator
             var polyTarget = validTypes.FirstOrDefault(t =>
                 t.FullyQualifiedName == fullName && !t.DerivedTypes.IsDefaultOrEmpty
             );
-            var innerSource =
-                polyTarget.FullyQualifiedName is not null
-                    ? GeneratePolyInnerHelper(cleanName, safeName, polyTarget)
-                    : GenerateInnerHelper(cleanName, safeName, props);
+            var innerSource = polyTarget.FullyQualifiedName is not null
+                ? GeneratePolyInnerHelper(cleanName, safeName, polyTarget)
+                : GenerateInnerHelper(cleanName, safeName, props);
             // The helper is declared once per assembly, so "does this file call it" has to be asked of
             // the text that is actually about to be added — one line away, not of a per-emitter flag
             // that could drift from it.
             coldHelperUsed |= innerSource.Contains(ColdHelperCall, StringComparison.Ordinal);
-            spc.AddSource(hintName, SourceText.From(PicoSerDe.Gen.SourceCompaction.Compact(ScopeColdHelperCalls(innerSource)), Encoding.UTF8));
+            timeSpanHelperUsed |= innerSource.Contains(
+                ScalarReadEmit.TimeSpanHelperCall,
+                StringComparison.Ordinal
+            );
+            spc.AddSource(
+                hintName,
+                SourceText.From(
+                    PicoSerDe.Gen.SourceCompaction.Compact(
+                        ScopeTimeSpanHelper(ScopeColdHelperCalls(innerSource))
+                    ),
+                    Encoding.UTF8
+                )
+            );
         }
 
         // Emit a shared helper for Dictionary<string, object?> ("any"-valued dicts)
@@ -441,7 +461,19 @@ public sealed class JsonSerializerGenerator : IIncrementalGenerator
             {
                 var anyDictSource = GenerateAnyDictHelper();
                 coldHelperUsed |= anyDictSource.Contains(ColdHelperCall, StringComparison.Ordinal);
-                spc.AddSource(helperHint, SourceText.From(PicoSerDe.Gen.SourceCompaction.Compact(ScopeColdHelperCalls(anyDictSource)), Encoding.UTF8));
+                timeSpanHelperUsed |= anyDictSource.Contains(
+                    ScalarReadEmit.TimeSpanHelperCall,
+                    StringComparison.Ordinal
+                );
+                spc.AddSource(
+                    helperHint,
+                    SourceText.From(
+                        PicoSerDe.Gen.SourceCompaction.Compact(
+                            ScopeTimeSpanHelper(ScopeColdHelperCalls(anyDictSource))
+                        ),
+                        Encoding.UTF8
+                    )
+                );
             }
         }
 
@@ -456,8 +488,23 @@ public sealed class JsonSerializerGenerator : IIncrementalGenerator
             if (hintNames.Add(hintName))
             {
                 var dictInnerSource = GenerateDictInnerHelper(cleanName, safeName, dictProp);
-                coldHelperUsed |= dictInnerSource.Contains(ColdHelperCall, StringComparison.Ordinal);
-                spc.AddSource(hintName, SourceText.From(PicoSerDe.Gen.SourceCompaction.Compact(ScopeColdHelperCalls(dictInnerSource)), Encoding.UTF8));
+                coldHelperUsed |= dictInnerSource.Contains(
+                    ColdHelperCall,
+                    StringComparison.Ordinal
+                );
+                timeSpanHelperUsed |= dictInnerSource.Contains(
+                    ScalarReadEmit.TimeSpanHelperCall,
+                    StringComparison.Ordinal
+                );
+                spc.AddSource(
+                    hintName,
+                    SourceText.From(
+                        PicoSerDe.Gen.SourceCompaction.Compact(
+                            ScopeTimeSpanHelper(ScopeColdHelperCalls(dictInnerSource))
+                        ),
+                        Encoding.UTF8
+                    )
+                );
             }
         }
 
@@ -516,7 +563,19 @@ public sealed class JsonSerializerGenerator : IIncrementalGenerator
                 continue;
             }
             coldHelperUsed |= source.Contains(ColdHelperCall, StringComparison.Ordinal);
-            spc.AddSource(mainHintName, SourceText.From(PicoSerDe.Gen.SourceCompaction.Compact(ScopeColdHelperCalls(source)), Encoding.UTF8));
+            timeSpanHelperUsed |= source.Contains(
+                ScalarReadEmit.TimeSpanHelperCall,
+                StringComparison.Ordinal
+            );
+            spc.AddSource(
+                mainHintName,
+                SourceText.From(
+                    PicoSerDe.Gen.SourceCompaction.Compact(
+                        ScopeTimeSpanHelper(ScopeColdHelperCalls(source))
+                    ),
+                    Encoding.UTF8
+                )
+            );
         }
 
         // ── the cold-path helper: exactly ONE file per assembly, and only when it is called ──
@@ -535,7 +594,26 @@ public sealed class JsonSerializerGenerator : IIncrementalGenerator
         if (coldHelperUsed && hintNames.Add(ColdHelperHintName))
             spc.AddSource(
                 ColdHelperHintName,
-                SourceText.From(PicoSerDe.Gen.SourceCompaction.Compact(GenerateColdHelper()), Encoding.UTF8)
+                SourceText.From(
+                    PicoSerDe.Gen.SourceCompaction.Compact(GenerateColdHelper()),
+                    Encoding.UTF8
+                )
+            );
+
+        // ── the TimeSpan span-read helper: one file per assembly, and only when it is called ──
+        //
+        // Same bookkeeping and same reason as the cold helper above: the class is `internal`, so it is
+        // shareable across the generated files of one assembly — which is exactly why it may be declared
+        // only ONCE (CS0101 otherwise). LAST, so `timeSpanHelperUsed` has seen every AddSource above.
+        if (timeSpanHelperUsed && hintNames.Add(TimeSpanHelperHintName))
+            spc.AddSource(
+                TimeSpanHelperHintName,
+                SourceText.From(
+                    PicoSerDe.Gen.SourceCompaction.Compact(
+                        ScalarReadEmit.TimeSpanHelperSource(TimeSpanHelperScopedClass)
+                    ),
+                    Encoding.UTF8
+                )
             );
     }
 
@@ -1557,7 +1635,8 @@ public sealed class JsonSerializerGenerator : IIncrementalGenerator
         {
             var prefix = PicoSerDe.Gen.GenInfrastructure.AssemblyPrefix;
             var asm =
-                prefix is { Length: > 0 } && prefix.StartsWith("__PicoSerDe_", StringComparison.Ordinal)
+                prefix is { Length: > 0 }
+                && prefix.StartsWith("__PicoSerDe_", StringComparison.Ordinal)
                     ? prefix.Substring("__PicoSerDe_".Length)
                     : "Unknown";
             return ColdHelperClass + "_" + asm;
@@ -1570,6 +1649,30 @@ public sealed class JsonSerializerGenerator : IIncrementalGenerator
     /// <see cref="ColdHelperClass"/> so a reader of the generator meets one spelling, and the rewrite
     /// happens on the text that is about to be handed to <c>AddSource</c>.
     /// </summary>
+    /// <summary>
+    /// This format's own name for the emitted TimeSpan span-read helper
+    /// (<see cref="ScalarReadEmit.TimeSpanHelperSource"/>). Derived, not spelled, because BOTH
+    /// scoping suffixes belong in it and both are real collisions: the format tag stops CS0101 when
+    /// one consumer assembly references two formats' analyzers, and the assembly scope stops CS0436
+    /// when a library granting <c>InternalsVisibleTo</c> and its consumer each generate a helper.
+    /// Same shape, same reason and same home as <see cref="ColdHelperScopedClass"/> — the name is
+    /// derived from <c>GenInfrastructure.AssemblyPrefix</c>, which is why it cannot be a const.
+    /// </summary>
+    private static string TimeSpanHelperScopedClass =>
+        ScalarReadEmit.TimeSpanHelperClassFor("Json");
+
+    /// <summary>The hintName of the one file that declares the helper for the whole assembly.</summary>
+    private static string TimeSpanHelperHintName =>
+        ScalarReadEmit.TimeSpanHelperHintNameFor("Json");
+
+    /// <summary>
+    /// Points this file's TimeSpan call sites at this format's helper. Same division of labour as
+    /// <see cref="ScopeColdHelperCalls"/>: the emitters write one plain spelling, and the rename happens
+    /// on the text about to be handed to <c>AddSource</c>.
+    /// </summary>
+    private static string ScopeTimeSpanHelper(string text) =>
+        ScalarReadEmit.ScopeTimeSpanCalls(text, TimeSpanHelperScopedClass);
+
     private static string ScopeColdHelperCalls(string text)
     {
         var plain = ColdHelperClass + ".Err(";

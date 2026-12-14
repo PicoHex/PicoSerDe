@@ -10,6 +10,7 @@ using DefaultLiterals = PicoSerDe.Gen.DefaultLiterals;
 using GenPipeline = PicoSerDe.Gen.GenPipeline;
 using NullGuardEmit = PicoSerDe.Gen.NullGuardEmit;
 using PropertyInfo = PicoSerDe.Gen.PropertyInfo;
+using ScalarReadEmit = PicoSerDe.Gen.ScalarReadEmit;
 using TypeInfo = PicoSerDe.Gen.TypeInfo;
 
 [Generator(LanguageNames.CSharp)]
@@ -226,6 +227,11 @@ public sealed class YamlSerializerGenerator : IIncrementalGenerator
         var seen = new HashSet<string>();
         var hintNames = new HashSet<string>();
 
+        // Does any file this callback emits call the assembly-wide TimeSpan span-read helper? A LOCAL,
+        // not a field: a generator instance is reused across compilations (and VBCSCompiler compiles
+        // projects in parallel), so carried state would leak "needed" into the next run.
+        var timeSpanHelperUsed = false;
+
         var nestedTypes = new Dictionary<string, ImmutableArray<PropertyInfo>>();
         var validTypes = ts.Where(t =>
                 !string.IsNullOrEmpty(t.FullyQualifiedName) && !string.IsNullOrEmpty(t.Name)
@@ -298,14 +304,17 @@ public sealed class YamlSerializerGenerator : IIncrementalGenerator
             var polyTarget = validTypes.FirstOrDefault(t =>
                 t.FullyQualifiedName == fullName && !t.DerivedTypes.IsDefaultOrEmpty
             );
+            var innerCode = polyTarget.FullyQualifiedName is not null
+                ? GeneratePolyInnerHelper(cleanName, sn, polyTarget)
+                : GenerateInnerHelper(cleanName, sn, props);
+            timeSpanHelperUsed |= innerCode.Contains(
+                ScalarReadEmit.TimeSpanHelperCall,
+                StringComparison.Ordinal
+            );
             spc.AddSource(
                 hintName,
                 SourceText.From(
-                    PicoSerDe.Gen.SourceCompaction.Compact(
-                        polyTarget.FullyQualifiedName is not null
-                            ? GeneratePolyInnerHelper(cleanName, sn, polyTarget)
-                            : GenerateInnerHelper(cleanName, sn, props)
-                    ),
+                    PicoSerDe.Gen.SourceCompaction.Compact(ScopeTimeSpanHelper(innerCode)),
                     Encoding.UTF8
                 )
             );
@@ -319,15 +328,20 @@ public sealed class YamlSerializerGenerator : IIncrementalGenerator
             var sn = PicoSerDe.Gen.GenInfrastructure.UniqueName(fullName);
             var hintName = $"{sn}_YamlDictInner.g.cs";
             if (hintNames.Add(hintName))
+            {
+                var dictInnerCode = GenerateDictInnerHelper(fullName, sn, dictProp);
+                timeSpanHelperUsed |= dictInnerCode.Contains(
+                    ScalarReadEmit.TimeSpanHelperCall,
+                    StringComparison.Ordinal
+                );
                 spc.AddSource(
                     hintName,
                     SourceText.From(
-                        PicoSerDe.Gen.SourceCompaction.Compact(
-                            GenerateDictInnerHelper(fullName, sn, dictProp)
-                        ),
+                        PicoSerDe.Gen.SourceCompaction.Compact(ScopeTimeSpanHelper(dictInnerCode)),
                         Encoding.UTF8
                     )
                 );
+            }
         }
 
         var typeMap = new Dictionary<string, TypeInfo>();
@@ -369,12 +383,57 @@ public sealed class YamlSerializerGenerator : IIncrementalGenerator
                 );
                 continue;
             }
+            timeSpanHelperUsed |= code.Contains(
+                ScalarReadEmit.TimeSpanHelperCall,
+                StringComparison.Ordinal
+            );
             spc.AddSource(
                 hintName,
-                SourceText.From(PicoSerDe.Gen.SourceCompaction.Compact(code), Encoding.UTF8)
+                SourceText.From(
+                    PicoSerDe.Gen.SourceCompaction.Compact(ScopeTimeSpanHelper(code)),
+                    Encoding.UTF8
+                )
             );
         }
+
+        // ── the TimeSpan span-read helper: one file per assembly, and only when it is called ──
+        //
+        // LAST, so `timeSpanHelperUsed` has seen every AddSource above. `internal` makes the class
+        // shareable across this assembly's generated files, which is why it may be declared only once
+        // (CS0101 otherwise) — and NoInlining is what keeps the stackalloc's frame out of the reader
+        // that calls it (ScalarReadEmit.TimeSpanHelperSource).
+        if (timeSpanHelperUsed && hintNames.Add(TimeSpanHelperHintName))
+            spc.AddSource(
+                TimeSpanHelperHintName,
+                SourceText.From(
+                    PicoSerDe.Gen.SourceCompaction.Compact(
+                        ScalarReadEmit.TimeSpanHelperSource(TimeSpanHelperScopedClass)
+                    ),
+                    Encoding.UTF8
+                )
+            );
     }
+
+    /// <summary>
+    /// This format's own name for the emitted TimeSpan span-read helper
+    /// (<see cref="ScalarReadEmit.TimeSpanHelperSource"/>). Derived, not spelled, because BOTH
+    /// scoping suffixes belong in it and both are real collisions: the format tag stops CS0101 when
+    /// one consumer assembly references two formats' analyzers, and the assembly scope stops CS0436
+    /// when a library granting <c>InternalsVisibleTo</c> and its consumer each generate a helper.
+    /// </summary>
+    private static string TimeSpanHelperScopedClass =>
+        ScalarReadEmit.TimeSpanHelperClassFor("Yaml");
+
+    /// <summary>The hintName of the one file that declares the helper for the whole assembly.</summary>
+    private static string TimeSpanHelperHintName =>
+        ScalarReadEmit.TimeSpanHelperHintNameFor("Yaml");
+
+    /// <summary>
+    /// Points this file's TimeSpan call sites at this format's helper: the emitters write one plain
+    /// spelling, and the rename happens on the text about to be handed to <c>AddSource</c>.
+    /// </summary>
+    private static string ScopeTimeSpanHelper(string text) =>
+        ScalarReadEmit.ScopeTimeSpanCalls(text, TimeSpanHelperScopedClass);
 
     private static string GenerateInnerHelper(
         string fullName,

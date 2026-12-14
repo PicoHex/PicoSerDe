@@ -132,11 +132,12 @@ public class JsonFusedElementEmissionTests
 
         await Assert
             .That(withoutConcreteReader)
-            .IsEquivalentTo(new[] { NonIoGeneratedFile })
+            .IsEquivalentTo(NonIoGeneratedFiles)
             .Because(
-                $"every generated JSON file must name the concrete reader except {NonIoGeneratedFile}, "
-                    + "which is a message helper and performs no I/O. Offenders found: "
-                    + $"{string.Join(", ", withoutConcreteReader)}"
+                "every generated JSON file must name the concrete reader except "
+                    + $"{string.Join(", ", NonIoGeneratedFiles)}, which perform no I/O at all: one is a "
+                    + "message helper, the other decodes a value into a char buffer and calls TimeSpan's "
+                    + $"parser. Offenders found: {string.Join(", ", withoutConcreteReader)}"
             );
     }
 
@@ -146,37 +147,68 @@ public class JsonFusedElementEmissionTests
     /// hiding something and this test is where that shows.
     /// </summary>
     [Test]
-    public async Task TheOnlyNonIoGeneratedFile_IsTheColdHelper()
+    public async Task TheNonIoGeneratedFiles_AreTheTwoHelpers_AndNeitherDoesIo()
     {
         var files = BaselineFiles();
-        var helper = files.SingleOrDefault(file =>
-            Path.GetFileName(file) == NonIoGeneratedFile
-        );
+        var helpers = files
+            .Where(file => NonIoGeneratedFiles.Contains(Path.GetFileName(file) ?? string.Empty))
+            .ToArray();
+
         await Assert
-            .That(helper)
-            .IsNotNull()
+            .That(helpers.Length)
+            .IsEqualTo(NonIoGeneratedFiles.Length)
             .Because(
-                $"{NonIoGeneratedFile} must be emitted into the JSON corpus — the assembly-wide cold-path "
-                    + "helper is one of the generator's outputs now, and the exclusion above names it"
+                $"{string.Join(", ", NonIoGeneratedFiles)} must both be emitted into the JSON corpus — "
+                    + "they are generator outputs now, and the exclusion above names them"
             );
 
-        var text = File.ReadAllText(helper!);
+        foreach (var helper in helpers)
+        {
+            var text = File.ReadAllText(helper);
+            var name = Path.GetFileName(helper);
 
-        // It is the cold helper, not something else that happens to be IO-free.
-        await Assert.That(text).Contains("internal static class __PicoSerDe_ColdJson");
-        await Assert.That(text).Contains("MethodImplOptions.NoInlining");
+            // Each is the helper it claims to be, not something else that happens to be IO-free.
+            await Assert
+                .That(text)
+                .Contains(
+                    name == ColdHelperFile
+                        ? "internal static class __PicoSerDe_ColdJson"
+                        : "internal static class __PicoSerDe_TimeSpanSpanRead_Json_FormatCapabilities_Probe"
+                );
+            await Assert.That(text).Contains("MethodImplOptions.NoInlining");
 
-        // ...and it really performs no I/O: no reader, no writer, no buffer.
-        await Assert.That(text).DoesNotContain("JsonReader");
-        await Assert.That(text).DoesNotContain("JsonWriter");
-        await Assert.That(text).DoesNotContain("IBufferWriter");
+            // ...and it really performs no I/O: no reader, no writer, no buffer.
+            await Assert.That(text).DoesNotContain("JsonReader");
+            await Assert.That(text).DoesNotContain("JsonWriter");
+            await Assert.That(text).DoesNotContain("IBufferWriter");
+        }
     }
 
     /// <summary>
-    /// The JSON corpus file that is a helper rather than a serializer, so the one guard whose premise is
-    /// "this file does JSON I/O" can say which exception it means.
+    /// The JSON corpus files that are helpers rather than serializers, so the one guard whose premise is
+    /// "this file does JSON I/O" can say which exceptions it means. Named one by one (not by a pattern),
+    /// because a pattern is how a third non-I/O helper would hide.
     /// </summary>
-    private const string NonIoGeneratedFile = "PicoSerDeJson_ColdHelper.g.cs";
+    private static readonly string[] NonIoGeneratedFiles =
+    [
+        ColdHelperFile,
+        // The TimeSpan span-read helper. Since the CS0436 fix its emitted name carries the assembly
+        // it was generated into — here the probe, whose assembly name is `FormatCapabilities.Probe`,
+        // sanitized the way `GenPipeline.AssemblyName` does it — so the file name is that name too.
+        TimeSpanHelperFile,
+    ];
+
+    /// <summary>
+    /// The TimeSpan span-read helper's emitted file name for the probe assembly, spelled once. The
+    /// assembly suffix is not decoration: without it every assembly using JSON emitted one name, and a
+    /// library granting <c>InternalsVisibleTo</c> plus its consumer then see two <c>internal</c>
+    /// declarations of it — CS0436, a warning, with the compiler silently picking one.
+    /// </summary>
+    private const string TimeSpanHelperFile =
+        "PicoSerDeTimeSpanSpanRead_Json_FormatCapabilities_Probe.g.cs";
+
+    /// <summary>The cold-path throw helper's file name, spelled once.</summary>
+    private const string ColdHelperFile = "PicoSerDeJson_ColdHelper.g.cs";
 
     /// <summary>
     /// <b>The E-3 emission, pinned as text.</b> Every <c>int</c> element is read by one fused call on the
@@ -557,7 +589,10 @@ public class JsonFusedElementEmissionTests
             // Every platform assembly, not a hand-picked five: the generator resolves each
             // member's full type (List<int>, HashSet<int>, Dictionary<string, List<int>>), and a
             // reference set that is merely "enough to parse" silently degrades those members.
-            RoslynProbe.AllPlatformReferences(typeof(JsonSerializer).Assembly, typeof(PicoSerDe.Core.SerializerExtensions).Assembly),
+            RoslynProbe.AllPlatformReferences(
+                typeof(JsonSerializer).Assembly,
+                typeof(PicoSerDe.Core.SerializerExtensions).Assembly
+            ),
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
         );
 

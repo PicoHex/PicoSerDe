@@ -78,17 +78,7 @@ throw new System.FormatException($"null value for non-nullable member Span");
 }
 else
 {
-System.TimeSpan __yamlSpan;
-if (r.ValueSpan.Length <= 128)
-{
-System.Span<char> __yamlSpanChars = stackalloc char[128];
-int __yamlSpanLen = System.Text.Encoding.UTF8.GetChars(r.ValueSpan, __yamlSpanChars);
-__yamlSpan = System.TimeSpan.Parse(__yamlSpanChars.Slice(0, __yamlSpanLen), null);
-}
-else
-{
-__yamlSpan = System.TimeSpan.Parse(System.Text.Encoding.UTF8.GetString(r.ValueSpan), null);
-}
+System.TimeSpan __yamlSpan = __PicoSerDe_TimeSpanSpanRead_Yaml_FormatCapabilities_Probe.Parse(r.ValueSpan, null);
 o.Span = __yamlSpan;
 }
 if (!r.Read()) break;
@@ -193,17 +183,7 @@ throw new System.FormatException($"null value for non-nullable member Span");
 }
 else
 {
-System.TimeSpan __yamlSpan;
-if (r.ValueSpan.Length <= 128)
-{
-System.Span<char> __yamlSpanChars = stackalloc char[128];
-int __yamlSpanLen = System.Text.Encoding.UTF8.GetChars(r.ValueSpan, __yamlSpanChars);
-__yamlSpan = System.TimeSpan.Parse(__yamlSpanChars.Slice(0, __yamlSpanLen), null);
-}
-else
-{
-__yamlSpan = System.TimeSpan.Parse(System.Text.Encoding.UTF8.GetString(r.ValueSpan), null);
-}
+System.TimeSpan __yamlSpan = __PicoSerDe_TimeSpanSpanRead_Yaml_FormatCapabilities_Probe.Parse(r.ValueSpan, null);
 o.Span = __yamlSpan;
 }
 if (!r.Read()) break;

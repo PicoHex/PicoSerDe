@@ -8,7 +8,7 @@ namespace PicoSerDe.Integration.Tests;
 
 /// <summary>
 /// The <b>regeneration gate</b> for the checked-in baseline of generated code
-/// (<c>tests/FormatCapabilities.Probe/generated-baseline/</c>: 97 <c>*.g.cs</c> files, one per emitted
+/// (<c>tests/FormatCapabilities.Probe/generated-baseline/</c>: 101 <c>*.g.cs</c> files, one per emitted
 /// serializer plus its inner helpers). It rebuilds that baseline's own project with the generators that
 /// are in the tree <b>right now</b> and compares the two <b>byte for byte</b>.
 /// <para>
@@ -80,7 +80,7 @@ public class GeneratedBaselineRegenerationGateTests
     /// turns itself off. Growing is fine (a new shape adds files: raise the floor); <b>shrinking</b> is the
     /// case the floor exists for, because it silently narrows what the gate can see.
     /// </summary>
-    const int MinimumBaselineFiles = 97;
+    const int MinimumBaselineFiles = 101;
 
     /// <summary>
     /// A nested build that has not finished in ten minutes is a hang, not a slow machine — and a test that
@@ -262,7 +262,7 @@ public class GeneratedBaselineRegenerationGateTests
 
     /// <summary>
     /// The two arms that compare no bytes at all — a file the regeneration stopped emitting, and a file
-    /// only the regeneration has. The gate's real corpus is 97 files, so an arm that has gone silent loses
+    /// only the regeneration has. The gate's real corpus is 101 files, so an arm that has gone silent loses
     /// half of what the gate can see and still passes whenever the other arm is quiet.
     /// </summary>
     [Test]

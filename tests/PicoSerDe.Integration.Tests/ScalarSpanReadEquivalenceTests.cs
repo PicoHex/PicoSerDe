@@ -510,4 +510,183 @@ public class ScalarSpanReadEquivalenceTests
 
         return sb.Append('"').ToString();
     }
+
+    // ── the helper that OWNS the TimeSpan buffer agrees with the string path it replaced ──────────
+    //
+    // v2026.18.4 moved the `stackalloc char[128]` out of the generated reader's frame and into one
+    // assembly-wide [MethodImpl(NoInlining)] helper (ScalarReadEmit.TimeSpanHelperSource), because a
+    // stackalloc written at the call site of a sequence element is reserved once per element for the
+    // whole loop and a long enough `List<TimeSpan>` killed the process. Moving the buffer must not move
+    // the accepted set, so the oracle is the code v2026.18.2 ran — `TimeSpan.Parse(Encoding.UTF8
+    // .GetString(bytes), provider)` — and the assertions below are EQUIVALENCES, never answers.
+    //
+    // Why an equivalence is the right proof here, by construction: the helper's `<= 128` arm decodes the
+    // SAME bytes into a char span with the SAME `Encoding.UTF8.GetChars` (UTF-8 with replacement
+    // fallback) and hands it to `TimeSpan.Parse(ReadOnlySpan<char>, IFormatProvider)`, which is the very
+    // overload the `string` argument converts to in the long arm. Same parser, same provider, same
+    // decoding — so the two arms can only differ by a bug in this file. The corpus is what would find
+    // one, and the >128 rows are the ones that make the long arm run at all.
+
+    /// <summary>
+    /// Boundary rows in addition to <see cref="TimeSpanCorpus"/>: both arms of the 128-char fast path
+    /// must be entered, so the padded lengths straddle the budget exactly (127/128/129) and then go past
+    /// it (200/1000), and malformed UTF-8 is included because `GetString` and `GetChars` both substitute
+    /// U+FFFD — a difference there would be a real behaviour change and is not one a "looks like a
+    /// TimeSpan" corpus can see.
+    /// </summary>
+    static IEnumerable<byte[]> TimeSpanBoundaryCorpus()
+    {
+        foreach (var text in TimeSpanCorpus)
+            yield return Encoding.UTF8.GetBytes(text);
+
+        foreach (var length in new[] { 127, 128, 129, 200, 1000 })
+        {
+            const string Core = "1:02:03";
+            var pad = length - Core.Length;
+            yield return Encoding.UTF8.GetBytes(
+                new string(' ', pad / 2) + Core + new string(' ', pad - pad / 2)
+            );
+            yield return Encoding.UTF8.GetBytes(new string(' ', length));
+        }
+
+        // Malformed UTF-8: a lone continuation byte, a truncated 3-byte sequence, and a surrogate
+        // half. All three decode to U+FFFD in both the string and the char-span path.
+        yield return [(byte)'1', (byte)':', 0x80, (byte)'2'];
+        yield return [0xE2, 0x82, (byte)':', (byte)'0'];
+        yield return [0xED, 0xA0, 0x80];
+        yield return [(byte)'0', 0xFF, (byte)'0'];
+    }
+
+    /// <summary>The line v2026.18.2's reader produced: the string overload, same provider.</summary>
+    static string ReferenceSpanRead(byte[] utf8, bool tryParse)
+    {
+        var text = Encoding.UTF8.GetString(utf8);
+        return Oracle(() =>
+        {
+            if (!tryParse)
+                return TimeSpan.Parse(text);
+            return TimeSpan.TryParse(text, out var value) ? value : throw new FormatException();
+        });
+    }
+
+    /// <summary>
+    /// The same line from the emitted helper, called directly (it is internal to this assembly).
+    /// <para>
+    /// The name is spelled out, not resolved by reflection, so a rename is a COMPILE error here rather
+    /// than a search that quietly finds nothing. Its assembly suffix
+    /// (<c>_PicoSerDe_Integration_Tests</c> — this project's assembly name, sanitized the way
+    /// <c>GenPipeline.AssemblyName</c> does it) is the CS0436 fix: without it a library granting
+    /// <c>InternalsVisibleTo</c> and its consumer each declare an <c>internal</c> class of one name in
+    /// the global namespace, and the compiler silently picks one copy.
+    /// </para>
+    /// </summary>
+    static string HelperSpanRead(byte[] utf8, bool tryParse)
+    {
+        return Oracle(() =>
+        {
+            if (!tryParse)
+                return __PicoSerDe_TimeSpanSpanRead_Toml_PicoSerDe_Integration_Tests.Parse(
+                    utf8,
+                    null
+                );
+            return __PicoSerDe_TimeSpanSpanRead_Toml_PicoSerDe_Integration_Tests.TryParse(
+                utf8,
+                null,
+                out var value
+            )
+                ? value
+                : throw new FormatException();
+        });
+    }
+
+    static async Task AssertAgrees(byte[] utf8, string label, bool tryParse)
+    {
+        var expected = ReferenceSpanRead(utf8, tryParse);
+        var actual = HelperSpanRead(utf8, tryParse);
+        await Assert
+            .That(actual)
+            .IsEqualTo(expected)
+            .Because(
+                $"{label}: the helper and the string path it replaced must answer the same thing for "
+                    + $"{(tryParse ? "TryParse" : "Parse")} of {Show(utf8)} — a fast path that moves the "
+                    + "accepted set (either direction) is the one failure a \"behaviour unchanged\" "
+                    + "edit cannot have"
+            );
+    }
+
+    /// <summary>Printable form of a wire value, for a failure message.</summary>
+    static string Show(byte[] utf8) =>
+        utf8.Length == 0
+            ? "(empty)"
+            : $"'{Encoding.UTF8.GetString(utf8)}' ({utf8.Length} bytes, sha-like "
+                + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(utf8))[..12]
+                + ")";
+
+    [Test]
+    public async Task TimeSpanHelper_AgreesWithTheStringPath_OnEveryBoundaryRow()
+    {
+        var rows = TimeSpanBoundaryCorpus().ToList();
+
+        await Assert
+            .That(rows.Count)
+            .IsGreaterThanOrEqualTo(44)
+            .Because(
+                "the corpus must straddle the 128-char budget on both sides and include malformed UTF-8; "
+                    + $"a corpus that shrank would make the equivalence claim cheaper than it reads (it "
+                    + $"holds {rows.Count} rows)"
+            );
+
+        foreach (var utf8 in rows)
+        {
+            await AssertAgrees(utf8, "boundary row", tryParse: false);
+            await AssertAgrees(utf8, "boundary row", tryParse: true);
+        }
+    }
+
+    /// <summary>
+    /// 200,000 pseudo-random wire values, from a fixed seed so the run is reproducible, over an alphabet
+    /// that produces both accepted and refused text (`:`, `.`, `-`, spaces, digits, letters, NUL, and
+    /// bytes that are invalid UTF-8). This is the row that covers what a hand-written corpus cannot: the
+    /// parser's own edge behaviour at lengths and shapes nobody thought to type.
+    /// </summary>
+    [Test]
+    public async Task TimeSpanHelper_AgreesWithTheStringPath_OnTwoHundredThousandRandomValues()
+    {
+        const int Rows = 200_000;
+        var random = new Random(20261210);
+        char[] alphabet = ['0', '1', '2', '5', '9', ':', '.', '-', '+', ' ', 'T', 'x'];
+        var failures = new List<string>();
+
+        for (var row = 0; row < Rows; row++)
+        {
+            var length = random.Next(0, 48);
+            var utf8 = new byte[length];
+            for (var i = 0; i < length; i++)
+            {
+                utf8[i] =
+                    random.Next(0, 10) == 0
+                        ? (byte)random.Next(0, 256)
+                        : (byte)alphabet[random.Next(alphabet.Length)];
+            }
+
+            foreach (var tryParse in new[] { true, false })
+            {
+                var expected = ReferenceSpanRead(utf8, tryParse);
+                var actual = HelperSpanRead(utf8, tryParse);
+                if (actual != expected && failures.Count < 10)
+                    failures.Add(
+                        $"{(tryParse ? "TryParse" : "Parse")}({Show(utf8)}): reference={expected} helper={actual}"
+                    );
+            }
+        }
+
+        await Assert
+            .That(failures)
+            .IsEmpty()
+            .Because(
+                $"{Rows} random wire values were fed to both the emitted helper and the string path it "
+                    + "replaced, and every one of them must answer identically — first disagreements: "
+                    + string.Join(" | ", failures)
+            );
+    }
 }

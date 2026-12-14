@@ -44,6 +44,20 @@ public class GeneratedCodeConcreteReaderGuardTests
     /// <summary>
     /// The generated MessagePack code must be typed on the concrete reader — every file that opens a
     /// reader has to name <c>MsgPackReader</c>.
+    /// <para>
+    /// <b>"That opens a reader" is the premise, so it is the premise that carves out the exception.</b>
+    /// Since v2026.18.4 the assembly also emits one <c>PicoSerDeTimeSpanSpanRead_MsgPack_FormatCapabilities_Probe.g.cs</c>: the
+    /// class that owns the <c>stackalloc char[128]</c> a <c>TimeSpan</c> read decodes into, so the buffer
+    /// dies with ITS frame instead of accumulating once per element inside the reader's loop. It takes
+    /// bytes and an <c>IFormatProvider</c> and returns a <c>TimeSpan</c>; it opens no reader, so it can be
+    /// evidence neither way. The file is named (not matched by a pattern) and checked below, so a second
+    /// IO-free helper cannot hide behind this exclusion.
+    /// <para>
+    /// The assembly suffix is the CS0436 fix, the same one <c>__PicoSerDe_ColdJson_&lt;asm&gt;</c>
+    /// carries since 18.1: an <c>internal</c> helper is visible to every assembly the library grants
+    /// <c>InternalsVisibleTo</c>, so a name that names only the format collides across assemblies and
+    /// the compiler silently picks one copy.
+    /// </para>
     /// </summary>
     [Test]
     public async Task GeneratedBaseline_UsesTheConcreteMsgPackReader()
@@ -52,12 +66,42 @@ public class GeneratedCodeConcreteReaderGuardTests
         await Assert.That(files.Length).IsGreaterThanOrEqualTo(20);
 
         var withoutConcreteReader = files
+            .Where(file => Path.GetFileName(file) != TimeSpanHelperFile)
             .Where(file => !File.ReadAllText(file).Contains("MsgPackReader"))
             .Select(Path.GetFileName)
             .ToArray();
 
         await Assert.That(withoutConcreteReader).IsEmpty();
+
+        // The exclusion is not a hole: the named file must exist, be the helper, and read no reader.
+        var helper = files.SingleOrDefault(file => Path.GetFileName(file) == TimeSpanHelperFile);
+        await Assert
+            .That(helper)
+            .IsNotNull()
+            .Because(
+                $"{TimeSpanHelperFile} is the one file this guard excludes, so it must be the file that "
+                    + "owns the TimeSpan stack buffer — if the generator stopped emitting it, the "
+                    + "exclusion is hiding a serializer with no reader"
+            );
+        var text = File.ReadAllText(helper!);
+        await Assert
+            .That(text)
+            .Contains(
+                "internal static class __PicoSerDe_TimeSpanSpanRead_MsgPack_FormatCapabilities_Probe"
+            );
+        await Assert.That(text).Contains("MethodImplOptions.NoInlining");
+        await Assert.That(text).DoesNotContain("MsgPackReader");
+        await Assert.That(text).DoesNotContain("stackalloc char[64]");
     }
+
+    /// <summary>
+    /// The one generated MessagePack file that opens no reader: the TimeSpan span-read helper, whose
+    /// whole purpose is to own a stack buffer in a frame that is reclaimed on every return. The file is
+    /// read out of the PROBE's baseline (assembly `FormatCapabilities.Probe`), so its name carries the
+    /// format and the probe's assembly — see the note above on the CS0436 collision.
+    /// </summary>
+    const string TimeSpanHelperFile =
+        "PicoSerDeTimeSpanSpanRead_MsgPack_FormatCapabilities_Probe.g.cs";
 
     /// <summary>
     /// The emitter source itself is grep-clean, so a drift is caught even before the baseline is
