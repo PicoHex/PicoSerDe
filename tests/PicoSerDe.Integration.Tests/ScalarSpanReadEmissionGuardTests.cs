@@ -144,4 +144,106 @@ public class ScalarSpanReadEmissionGuardTests
                     + string.Join(" | ", sites)
             );
     }
+
+    // ── the stack buffer's LIFETIME, which is the one thing a value assertion cannot see ──────────
+    //
+    // v2026.18.3 shipped `stackalloc char[128]` written at the CALL SITE of every TimeSpan read, and
+    // the call site of a sequence element is inside the reader's per-element loop. A stackalloc is
+    // reclaimed when its METHOD returns, so the buffer was reserved once per element for the whole
+    // loop: a 20,000-element `List<TimeSpan>` asked for 5 MB of stack and the process died with
+    // `Stack overflow.` — uncatchable, unreportable, and a green test suite could not see it because
+    // the test that would have noticed was the one that got killed.
+    //
+    // The fix moved the buffer into ONE assembly-wide helper (ScalarReadEmit.TimeSpanHelperSource)
+    // that carries [MethodImpl(NoInlining)] for a reason worth restating: an inlined helper puts its
+    // frame back in the caller's method, and the defect returns byte for byte. So the pin is two-sided
+    // — no reader owns the buffer, and the helper that does exists and says NoInlining.
+
+    /// <summary>
+    /// The file name stem every TimeSpan span-read helper file starts with. Spelled once: the negative
+    /// test below excludes these files and the positive control counts them, and the two must agree
+    /// about which files they are talking about.
+    /// </summary>
+    const string TimeSpanHelperFileStem = "PicoSerDeTimeSpanSpanRead_";
+
+    [Test]
+    public async Task NoGeneratedReader_ReservesTheTimeSpanBufferInItsOwnFrame()
+    {
+        var sites = Sites(line => line.Contains("stackalloc char[128]", StringComparison.Ordinal))
+            .Where(site => !site.StartsWith(TimeSpanHelperFileStem, StringComparison.Ordinal))
+            .ToList();
+
+        await Assert
+            .That(sites)
+            .IsEmpty()
+            .Because(
+                "each of these reserves 256 bytes in the frame of the method that contains the read loop, "
+                    + "and a stackalloc's lifetime is that whole method. N elements therefore cost N x 256 "
+                    + "bytes of stack (6,000 was enough to kill the process on JSON, 20,000 is 5 MB). The "
+                    + "read must call ScalarReadEmit.TimeSpanHelperSource's helper instead, whose frame is "
+                    + "reclaimed on every return. Found: "
+                    + string.Join(" | ", sites)
+            );
+    }
+
+    /// <summary>
+    /// The positive control for the test above, and not optional: "no reader holds the buffer" is also
+    /// true of a reader that decodes the value into a `string`, which is the allocation v2026.18.3
+    /// removed. A ZERO on one side is only meaningful while the other side is exactly four files — one
+    /// per text/binary format in the probe corpus — each declaring the attribute twice.
+    /// </summary>
+    [Test]
+    public async Task TheTimeSpanHelper_IsEmittedOncePerFormat_AndDeclaresNoInlining()
+    {
+        var helpers = BaselineFiles()
+            .Where(f =>
+                Path.GetFileName(f).StartsWith(TimeSpanHelperFileStem, StringComparison.Ordinal)
+            )
+            .OrderBy(f => f, StringComparer.Ordinal)
+            .ToList();
+
+        await Assert
+            .That(helpers.Count)
+            .IsEqualTo(4)
+            .Because(
+                "four formats read a TimeSpan in the probe corpus (JSON, YAML, MessagePack, TOML) and each "
+                    + "needs its own copy of the helper, because two analyzers can emit into one consumer "
+                    + "assembly and two `internal` classes of one name there is CS0101. Found: "
+                    + string.Join(" | ", helpers.Select(Path.GetFileName))
+            );
+
+        foreach (var helper in helpers)
+        {
+            var text = File.ReadAllText(helper);
+            var name = Path.GetFileName(helper);
+
+            await Assert
+                .That(Count(text, "MethodImplOptions.NoInlining"))
+                .IsEqualTo(2)
+                .Because(
+                    $"{name} must mark BOTH overloads NoInlining: an inlined helper puts the stackalloc "
+                        + "back in the calling reader's frame, which is the whole defect"
+                );
+
+            await Assert
+                .That(Count(text, "stackalloc char[128]"))
+                .IsEqualTo(2)
+                .Because(
+                    $"{name} is the ONLY place the 128-char buffer may live — one per overload "
+                        + "(Parse and TryParse)"
+                );
+        }
+    }
+
+    static int Count(string text, string needle)
+    {
+        var n = 0;
+        for (var i = text.IndexOf(needle, StringComparison.Ordinal); i >= 0; )
+        {
+            n++;
+            i = text.IndexOf(needle, i + needle.Length, StringComparison.Ordinal);
+        }
+
+        return n;
+    }
 }

@@ -10,6 +10,7 @@ using DefaultLiterals = PicoSerDe.Gen.DefaultLiterals;
 using FusedEmit = PicoSerDe.Gen.FusedEmit;
 using GenPipeline = PicoSerDe.Gen.GenPipeline;
 using PropertyInfo = PicoSerDe.Gen.PropertyInfo;
+using ScalarReadEmit = PicoSerDe.Gen.ScalarReadEmit;
 using TypeInfo = PicoSerDe.Gen.TypeInfo;
 
 [Generator(LanguageNames.CSharp)]
@@ -293,6 +294,11 @@ public sealed class MsgPackSerializerGenerator : IIncrementalGenerator
         );
 
         var hintNames = new HashSet<string>();
+
+        // Does any file this callback emits call the assembly-wide TimeSpan span-read helper? A LOCAL,
+        // not a field: a generator instance is reused across compilations (and VBCSCompiler compiles
+        // projects in parallel), so carried state would leak "needed" into the next run.
+        var timeSpanHelperUsed = false;
         foreach (var kv in nestedDictTypes)
         {
             var fullName = kv.Key;
@@ -301,15 +307,20 @@ public sealed class MsgPackSerializerGenerator : IIncrementalGenerator
             var sn = PicoSerDe.Gen.GenInfrastructure.UniqueName(cleanName);
             var hintName = $"{sn}_MsgPackDictInner.g.cs";
             if (hintNames.Add(hintName))
+            {
+                var dictInnerCode = GenDictInner(cleanName, sn, dictProp);
+                timeSpanHelperUsed |= dictInnerCode.Contains(
+                    ScalarReadEmit.TimeSpanHelperCall,
+                    StringComparison.Ordinal
+                );
                 spc.AddSource(
                     hintName,
                     SourceText.From(
-                        PicoSerDe.Gen.SourceCompaction.Compact(
-                            GenDictInner(cleanName, sn, dictProp)
-                        ),
+                        PicoSerDe.Gen.SourceCompaction.Compact(ScopeTimeSpanHelper(dictInnerCode)),
                         Encoding.UTF8
                     )
                 );
+            }
         }
 
         // Generate inner helpers for nested object types
@@ -329,14 +340,17 @@ public sealed class MsgPackSerializerGenerator : IIncrementalGenerator
             var polyTarget = validTypes.FirstOrDefault(t =>
                 t.FullyQualifiedName == fullName && !t.DerivedTypes.IsDefaultOrEmpty
             );
+            var innerCode = polyTarget.FullyQualifiedName is not null
+                ? GenPolyInner(fullName, sn, polyTarget)
+                : GenInner(fullName, sn, props);
+            timeSpanHelperUsed |= innerCode.Contains(
+                ScalarReadEmit.TimeSpanHelperCall,
+                StringComparison.Ordinal
+            );
             spc.AddSource(
                 hintName,
                 SourceText.From(
-                    PicoSerDe.Gen.SourceCompaction.Compact(
-                        polyTarget.FullyQualifiedName is not null
-                            ? GenPolyInner(fullName, sn, polyTarget)
-                            : GenInner(fullName, sn, props)
-                    ),
+                    PicoSerDe.Gen.SourceCompaction.Compact(ScopeTimeSpanHelper(innerCode)),
                     Encoding.UTF8
                 )
             );
@@ -381,12 +395,54 @@ public sealed class MsgPackSerializerGenerator : IIncrementalGenerator
                 );
                 continue;
             }
+            timeSpanHelperUsed |= code.Contains(
+                ScalarReadEmit.TimeSpanHelperCall,
+                StringComparison.Ordinal
+            );
             spc.AddSource(
                 hintName,
-                SourceText.From(PicoSerDe.Gen.SourceCompaction.Compact(code), Encoding.UTF8)
+                SourceText.From(
+                    PicoSerDe.Gen.SourceCompaction.Compact(ScopeTimeSpanHelper(code)),
+                    Encoding.UTF8
+                )
             );
         }
+
+        // ── the TimeSpan span-read helper: one file per assembly, and only when it is called ──
+        //
+        // LAST, so `timeSpanHelperUsed` has seen every AddSource above. `internal` makes the class
+        // shareable across this assembly's generated files, which is why it may be declared only once
+        // (CS0101 otherwise) - and NoInlining is what keeps the stackalloc's frame out of the reader
+        // that calls it (ScalarReadEmit.TimeSpanHelperSource).
+        if (timeSpanHelperUsed && hintNames.Add(TimeSpanHelperHintName))
+            spc.AddSource(
+                TimeSpanHelperHintName,
+                SourceText.From(
+                    PicoSerDe.Gen.SourceCompaction.Compact(
+                        ScalarReadEmit.TimeSpanHelperSource(TimeSpanHelperScopedClass)
+                    ),
+                    Encoding.UTF8
+                )
+            );
     }
+
+    /// <summary>
+    /// This format's own name for the emitted TimeSpan span-read helper
+    /// (<see cref="ScalarReadEmit.TimeSpanHelperSource"/>). Format-specific because a consumer assembly
+    /// can reference both PicoMsgPack and PicoJetson, and both would otherwise declare the same
+    /// `internal` class - CS0101.
+    /// </summary>
+    const string TimeSpanHelperScopedClass = ScalarReadEmit.TimeSpanHelperClass + "_MsgPack";
+
+    /// <summary>The hintName of the one file that declares the helper for the whole assembly.</summary>
+    const string TimeSpanHelperHintName = "PicoSerDeTimeSpanSpanRead_MsgPack.g.cs";
+
+    /// <summary>
+    /// Points this file's TimeSpan call sites at this format's helper: the emitters write one plain
+    /// spelling, and the rename happens on the text about to be handed to <c>AddSource</c>.
+    /// </summary>
+    static string ScopeTimeSpanHelper(string text) =>
+        ScalarReadEmit.ScopeTimeSpanCalls(text, TimeSpanHelperScopedClass);
 
     static string Gen(TypeInfo type)
     {

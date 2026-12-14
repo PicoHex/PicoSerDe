@@ -94,17 +94,7 @@ case 3:
 System.TimeSpan __ts5;
 if (reader.TokenType == TokenType.String)
 {
-bool __tsOk5;
-if (reader.GetStringRaw().Length <= 128)
-{
-System.Span<char> __ts5Chars = stackalloc char[128];
-int __ts5Len = System.Text.Encoding.UTF8.GetChars(reader.GetStringRaw(), __ts5Chars);
-__tsOk5 = System.TimeSpan.TryParse(__ts5Chars.Slice(0, __ts5Len), System.Globalization.CultureInfo.InvariantCulture, out __ts5);
-}
-else
-{
-__tsOk5 = System.TimeSpan.TryParse(System.Text.Encoding.UTF8.GetString(reader.GetStringRaw()), System.Globalization.CultureInfo.InvariantCulture, out __ts5);
-}
+bool __tsOk5 = __PicoSerDe_TimeSpanSpanRead_MsgPack.TryParse(reader.GetStringRaw(), System.Globalization.CultureInfo.InvariantCulture, out __ts5);
 if (!__tsOk5) throw new System.FormatException($"Invalid TimeSpan at offset {reader.BytesConsumed}");
 }
 else if (reader.TokenType is TokenType.Int32 or TokenType.Int64 or TokenType.UInt8 or TokenType.UInt16 or TokenType.UInt32 or TokenType.UInt64)
@@ -213,17 +203,7 @@ case 3:
 System.TimeSpan __ts11;
 if (reader.TokenType == TokenType.String)
 {
-bool __tsOk11;
-if (reader.GetStringRaw().Length <= 128)
-{
-System.Span<char> __ts11Chars = stackalloc char[128];
-int __ts11Len = System.Text.Encoding.UTF8.GetChars(reader.GetStringRaw(), __ts11Chars);
-__tsOk11 = System.TimeSpan.TryParse(__ts11Chars.Slice(0, __ts11Len), System.Globalization.CultureInfo.InvariantCulture, out __ts11);
-}
-else
-{
-__tsOk11 = System.TimeSpan.TryParse(System.Text.Encoding.UTF8.GetString(reader.GetStringRaw()), System.Globalization.CultureInfo.InvariantCulture, out __ts11);
-}
+bool __tsOk11 = __PicoSerDe_TimeSpanSpanRead_MsgPack.TryParse(reader.GetStringRaw(), System.Globalization.CultureInfo.InvariantCulture, out __ts11);
 if (!__tsOk11) throw new System.FormatException($"Invalid TimeSpan at offset {reader.BytesConsumed}");
 }
 else if (reader.TokenType is TokenType.Int32 or TokenType.Int64 or TokenType.UInt8 or TokenType.UInt16 or TokenType.UInt32 or TokenType.UInt64)

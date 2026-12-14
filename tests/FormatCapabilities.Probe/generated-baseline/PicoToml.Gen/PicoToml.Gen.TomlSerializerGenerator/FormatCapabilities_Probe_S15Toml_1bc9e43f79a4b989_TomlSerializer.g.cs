@@ -85,17 +85,7 @@ throw new System.FormatException($"null value for non-nullable member Span");
 else
 {
 System.TimeSpan __timeSpan;
-bool __timeSpanOk;
-if (r.ValueSpan.Length <= 128)
-{
-System.Span<char> __timeSpanChars = stackalloc char[128];
-int __timeSpanLen = System.Text.Encoding.UTF8.GetChars(r.ValueSpan, __timeSpanChars);
-__timeSpanOk = System.TimeSpan.TryParse(__timeSpanChars.Slice(0, __timeSpanLen), null, out __timeSpan);
-}
-else
-{
-__timeSpanOk = System.TimeSpan.TryParse(System.Text.Encoding.UTF8.GetString(r.ValueSpan), null, out __timeSpan);
-}
+bool __timeSpanOk = __PicoSerDe_TimeSpanSpanRead_Toml.TryParse(r.ValueSpan, null, out __timeSpan);
 o.Span = __timeSpan;
 }
 }
@@ -189,17 +179,7 @@ throw new System.FormatException($"null value for non-nullable member Span");
 else
 {
 System.TimeSpan __timeSpan;
-bool __timeSpanOk;
-if (r.ValueSpan.Length <= 128)
-{
-System.Span<char> __timeSpanChars = stackalloc char[128];
-int __timeSpanLen = System.Text.Encoding.UTF8.GetChars(r.ValueSpan, __timeSpanChars);
-__timeSpanOk = System.TimeSpan.TryParse(__timeSpanChars.Slice(0, __timeSpanLen), null, out __timeSpan);
-}
-else
-{
-__timeSpanOk = System.TimeSpan.TryParse(System.Text.Encoding.UTF8.GetString(r.ValueSpan), null, out __timeSpan);
-}
+bool __timeSpanOk = __PicoSerDe_TimeSpanSpanRead_Toml.TryParse(r.ValueSpan, null, out __timeSpan);
 o.Span = __timeSpan;
 }
 }
