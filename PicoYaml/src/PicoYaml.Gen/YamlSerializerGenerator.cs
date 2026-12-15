@@ -345,8 +345,7 @@ public sealed class YamlSerializerGenerator : IIncrementalGenerator
         // `validTypes` would report the member as dropped and then emit it anyway.
         var types = DropMembersWithoutAnEmitter(
             spc,
-            ts
-                .Where(t =>
+            ts.Where(t =>
                     !string.IsNullOrEmpty(t.FullyQualifiedName) && !string.IsNullOrEmpty(t.Name)
                 )
                 .ToImmutableArray()
@@ -1898,8 +1897,16 @@ public sealed class YamlSerializerGenerator : IIncrementalGenerator
         sb.AppendLine("> {");
         sb.Append("    public ");
         sb.Append(t.Name);
-        sb.AppendLine(" Deserialize(ReadOnlySpan<byte> d) {");
-        sb.AppendLine("        var r = new YamlReader(d);");
+        sb.AppendLine(" Deserialize(ReadOnlySpan<byte> d) => Deserialize(d, null);");
+        sb.Append("    public ");
+        sb.Append(t.Name);
+        sb.AppendLine(
+            " Deserialize(ReadOnlySpan<byte> d, global::PicoSerDe.Core.SerOptions? options) {"
+        );
+        sb.AppendLine("        var __opts = (global::PicoYaml.YamlOptions?)options;");
+        sb.AppendLine(
+            "        var r = new YamlReader(d, maxTokens: __opts?.MaxTokens ?? 100_000);"
+        );
         var ylHasCtor = !t.CtorParams.IsDefaultOrEmpty && t.CtorParams.Length > 0;
         Dictionary<string, int>? ylCtorMap = null;
         if (ylHasCtor)
@@ -2009,9 +2016,9 @@ public sealed class YamlSerializerGenerator : IIncrementalGenerator
         sb.Append(t.Name);
         sb.Append(">(new ");
         sb.Append(t.Name);
-        sb.Append("_YS(), new ");
+        sb.Append("_YS().Serialize, new ");
         sb.Append(t.Name);
-        sb.AppendLine("_YD());");
+        sb.AppendLine("_YD().Deserialize);");
         if (ylHasCtor)
             sb.AppendLine("            // Streaming skipped for constructor type");
         else
@@ -2257,8 +2264,16 @@ public sealed class YamlSerializerGenerator : IIncrementalGenerator
         s.AppendLine("> {");
         s.Append("    public ");
         s.Append(listFqn);
-        s.AppendLine(" Deserialize(ReadOnlySpan<byte> data) {");
-        s.AppendLine("        var r = new YamlReader(data);");
+        s.AppendLine(" Deserialize(ReadOnlySpan<byte> data) => Deserialize(data, null);");
+        s.Append("    public ");
+        s.Append(listFqn);
+        s.AppendLine(
+            " Deserialize(ReadOnlySpan<byte> data, global::PicoSerDe.Core.SerOptions? options) {"
+        );
+        s.AppendLine("        var __opts = (global::PicoYaml.YamlOptions?)options;");
+        s.AppendLine(
+            "        var r = new YamlReader(data, maxTokens: __opts?.MaxTokens ?? 100_000);"
+        );
         s.Append("        var __tmpList = new List<");
         s.Append(et);
         s.AppendLine(">(16);");
@@ -2285,9 +2300,9 @@ public sealed class YamlSerializerGenerator : IIncrementalGenerator
         s.Append(listFqn);
         s.Append(">(new ");
         s.Append(t.Name);
-        s.Append("_YamlSer(), new ");
+        s.Append("_YamlSer().Serialize, new ");
         s.Append(t.Name);
-        s.AppendLine("_YamlDes());");
+        s.AppendLine("_YamlDes().Deserialize);");
         s.AppendLine("    } }");
 
         return s.ToString();
@@ -4754,9 +4769,17 @@ public sealed class YamlSerializerGenerator : IIncrementalGenerator
         s.AppendLine("> {");
         s.Append("    public ");
         s.Append(type.Name);
-        s.AppendLine(" Deserialize(ReadOnlySpan<byte> data) {");
+        s.AppendLine(" Deserialize(ReadOnlySpan<byte> data) => Deserialize(data, null);");
+        s.Append("    public ");
+        s.Append(type.Name);
+        s.AppendLine(
+            " Deserialize(ReadOnlySpan<byte> data, global::PicoSerDe.Core.SerOptions? options) {"
+        );
+        s.AppendLine("        var __opts = (global::PicoYaml.YamlOptions?)options;");
         // The shared member emitter expects `r` as the reader variable.
-        s.AppendLine("        var r = new YamlReader(data);");
+        s.AppendLine(
+            "        var r = new YamlReader(data, maxTokens: __opts?.MaxTokens ?? 100_000);"
+        );
         s.Append("        return ");
         s.Append(__polyPrefix);
         s.AppendLine("YamlPolyDes.Deserialize(ref r);");
@@ -4777,10 +4800,10 @@ public sealed class YamlSerializerGenerator : IIncrementalGenerator
         s.AppendLine(">(");
         s.Append("            new ");
         s.Append(type.Name);
-        s.AppendLine("YamlSerializer(),");
+        s.AppendLine("YamlSerializer().Serialize,");
         s.Append("            new ");
         s.Append(type.Name);
-        s.AppendLine("YamlDeserializer());");
+        s.AppendLine("YamlDeserializer().Deserialize);");
         s.AppendLine("    }");
         s.AppendLine("}");
 
