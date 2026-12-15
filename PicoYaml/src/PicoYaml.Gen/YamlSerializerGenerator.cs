@@ -222,6 +222,112 @@ public sealed class YamlSerializerGenerator : IIncrementalGenerator
 
     // ── Source generation ──
 
+    // -- PICOSERDE006: "does this generator have an arm for this member?" --------------------
+    //
+    // The question the JSON generator answers with `MemberKindHasEmitter` and the TOML one with
+    // `MemberHasAnEmitter` (one shared descriptor, one shared message, one report function:
+    // `GenInfrastructure.ReportMemberKindNotEmittable`). What is YAML's own is only the ANSWER.
+    //
+    // YAML's dictionary-value switch - the `switch (p.ElementTypeKind)` inside `EmitDeserialize`
+    // whose `default:` writes `[__dk] = Encoding.UTF8.GetString(r.ValueSpan);` - has arms for the
+    // eight integer kinds, `dict` and `object`; `string` lands on that same default and is right
+    // by accident. Every other scalar kind falls to it too and the consumer gets
+    // `CS0029: cannot convert 'string' to <their type>` pointing into obj/*.g.cs.
+    //
+    // The verdict is the shared deferred one: YAML can hold every one of these shapes (a scalar
+    // is a value), so the missing arm is OUR debt and the message carries a `reopen:` pointer.
+    //
+    // A denied list rather than an allowed one on purpose: it can only ever name a kind that is
+    // measured to fail. An allow-list that forgot a working kind would silently drop a member
+    // that used to round-trip, which is worse than the bug being fixed.
+    private static bool DictValueKindHasEmitter(string? kind) =>
+        kind
+            is not (
+                "float32"
+                or "float64"
+                or "boolean"
+                or "decimal"
+                or "guid"
+                or "datetime"
+                or "timespan"
+                or "dateonly"
+                or "timeonly"
+                or "enum"
+            );
+
+    /// <summary>
+    /// Does this member reach an emitter arm YAML actually has? Only the dictionary-value
+    /// position is answered here; every other position of this generator has an arm for every
+    /// kind it is handed today.
+    /// </summary>
+    private static bool MemberHasAnEmitter(PropertyInfo p)
+    {
+        if (p.TypeKind != "dict")
+            return true;
+        if (p.ElementTypeKind == "dict" && p.NestedProperties.Length > 0)
+            return MemberHasAnEmitter(p.NestedProperties[0]);
+        return DictValueKindHasEmitter(p.ElementTypeKind);
+    }
+
+    private static ImmutableArray<PropertyInfo> PruneProperties(
+        SourceProductionContext spc,
+        HashSet<string> reported,
+        string? typeName,
+        ImmutableArray<PropertyInfo> props
+    )
+    {
+        if (props.IsDefaultOrEmpty)
+            return props;
+        var kept = ImmutableArray.CreateBuilder<PropertyInfo>(props.Length);
+        var changed = false;
+        foreach (var p in props)
+        {
+            if (!MemberHasAnEmitter(p))
+            {
+                changed = true;
+                ReportMemberKindWithoutAnEmitter(spc, reported, typeName, p);
+                continue;
+            }
+            kept.Add(p);
+        }
+        return changed ? kept.ToImmutable() : props;
+    }
+
+    private static ImmutableArray<TypeInfo> DropMembersWithoutAnEmitter(
+        SourceProductionContext spc,
+        ImmutableArray<TypeInfo> types
+    )
+    {
+        var reported = new HashSet<string>(StringComparer.Ordinal);
+        var result = ImmutableArray.CreateBuilder<TypeInfo>(types.Length);
+        foreach (var t in types)
+        {
+            var props = PruneProperties(spc, reported, t.FullyQualifiedName, t.Properties);
+            result.Add(props.Length == t.Properties.Length ? t : t with { Properties = props });
+        }
+        return result.ToImmutable();
+    }
+
+    private static void ReportMemberKindWithoutAnEmitter(
+        SourceProductionContext spc,
+        HashSet<string> reported,
+        string? typeName,
+        PropertyInfo p
+    )
+    {
+        var kind = p.ElementTypeKind ?? p.TypeKind;
+        if (!reported.Add((typeName ?? "(unknown)") + "::" + p.Name + "::" + kind))
+            return;
+        PicoSerDe.Gen.GenInfrastructure.ReportMemberKindNotEmittable(
+            spc,
+            Config.FormatTag,
+            typeName,
+            p.Name,
+            p.TypeFullName,
+            kind
+        );
+    }
+
     private static void GenerateAll(SourceProductionContext spc, ImmutableArray<TypeInfo> ts)
     {
         var seen = new HashSet<string>();
@@ -233,15 +339,24 @@ public sealed class YamlSerializerGenerator : IIncrementalGenerator
         var timeSpanHelperUsed = false;
 
         var nestedTypes = new Dictionary<string, ImmutableArray<PropertyInfo>>();
-        var validTypes = ts.Where(t =>
-                !string.IsNullOrEmpty(t.FullyQualifiedName) && !string.IsNullOrEmpty(t.Name)
-            )
-            .ToArray();
+        // PICOSERDE006 first: a member this generator has no arm for is DROPPED here, so the
+        // emit switches below never see it and the rest of the document still round-trips.
+        // `types` is the pruned array - three loops below read `ts` and pruning only
+        // `validTypes` would report the member as dropped and then emit it anyway.
+        var types = DropMembersWithoutAnEmitter(
+            spc,
+            ts
+                .Where(t =>
+                    !string.IsNullOrEmpty(t.FullyQualifiedName) && !string.IsNullOrEmpty(t.Name)
+                )
+                .ToImmutableArray()
+        );
+        var validTypes = types.ToArray();
         foreach (var t in validTypes)
             PicoSerDe.Gen.GenInfrastructure.CollectNestedTypes(t, nestedTypes);
 
         // Also collect element types from top-level arrays/lists (e.g. YamlAddress for List<YamlAddress>)
-        foreach (var t in ts)
+        foreach (var t in types)
         {
             if (t.ArrayElementKind is "object" && !string.IsNullOrEmpty(t.ArrayElementName))
             {
@@ -345,7 +460,7 @@ public sealed class YamlSerializerGenerator : IIncrementalGenerator
         }
 
         var typeMap = new Dictionary<string, TypeInfo>();
-        foreach (var t in ts)
+        foreach (var t in types)
         {
             if (string.IsNullOrEmpty(t.FullyQualifiedName))
                 continue;
