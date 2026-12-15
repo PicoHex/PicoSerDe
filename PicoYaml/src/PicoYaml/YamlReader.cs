@@ -15,6 +15,8 @@ public struct YamlReaderState
     internal bool InFlowSeq;
     internal bool FlowSeqStartEmitted;
     internal bool DocStartPending;
+    internal int MaxTokens;
+    internal int TokenCount;
 }
 
 public ref struct YamlReader : ITokenReader, ITransactionalTokenReader, IFusedTokenReader
@@ -217,8 +219,12 @@ public ref struct YamlReader : ITokenReader, ITransactionalTokenReader, IFusedTo
         Seq,
     }
 
-    // Safety: prevents infinite loops in pathological YAML
-    private const int MaxTokens = 100_000;
+    /// <summary>Default token budget; <see cref="YamlOptions.MaxTokens"/> overrides it.</summary>
+    private const int DefaultMaxTokens = 100_000;
+
+    // A budget we set for one read call, not a YAML limit: exceeding it is our refusal,
+    // not a verdict on the document. Sourced from <see cref="YamlOptions.MaxTokens"/>.
+    private readonly int _maxTokens;
     private int _tokenCount;
     private readonly bool _isFinalBlock;
     private bool _needsMoreData;
@@ -352,8 +358,13 @@ public ref struct YamlReader : ITokenReader, ITransactionalTokenReader, IFusedTo
     /// <summary>True when this reader resumes a previously exported state.</summary>
     public bool IsResumed { get; private set; }
 
-    public YamlReader(ReadOnlySpan<byte> data, bool isFinalBlock = true)
+    public YamlReader(
+        ReadOnlySpan<byte> data,
+        bool isFinalBlock = true,
+        int maxTokens = DefaultMaxTokens
+    )
     {
+        _maxTokens = maxTokens;
         _data = TextHelpers.SkipBom(data);
         _position = 0;
         _seqReader = default;
@@ -376,8 +387,13 @@ public ref struct YamlReader : ITokenReader, ITransactionalTokenReader, IFusedTo
         _tokenCount = 0;
     }
 
-    public YamlReader(ReadOnlySequence<byte> data, bool isFinalBlock = true)
+    public YamlReader(
+        ReadOnlySequence<byte> data,
+        bool isFinalBlock = true,
+        int maxTokens = DefaultMaxTokens
+    )
     {
+        _maxTokens = maxTokens;
         _data = default;
         _position = 0;
         _seqReader = default;
@@ -803,6 +819,8 @@ public ref struct YamlReader : ITokenReader, ITransactionalTokenReader, IFusedTo
             InFlowSeq = _inFlowSeq,
             FlowSeqStartEmitted = _flowSeqStartEmitted,
             DocStartPending = _docStartPending,
+            MaxTokens = _maxTokens,
+            TokenCount = _tokenCount,
         };
         if (_stackCount > 0)
         {
@@ -814,14 +832,24 @@ public ref struct YamlReader : ITokenReader, ITransactionalTokenReader, IFusedTo
         return s;
     }
 
-    public YamlReader(ReadOnlySequence<byte> data, bool isFinalBlock, YamlReaderState state)
-        : this(data, isFinalBlock)
+    public YamlReader(
+        ReadOnlySequence<byte> data,
+        bool isFinalBlock,
+        YamlReaderState state,
+        int maxTokens = DefaultMaxTokens
+    )
+        : this(data, isFinalBlock, maxTokens)
     {
         _depth = state.Depth;
         // A default state (first chunk) carries MaxDepth == 0; keep the
         // constructor default in that case.
         if (state.MaxDepth > 0)
             _maxDepth = state.MaxDepth;
+        // A resumed read keeps the budget and the tokens already spent: the budget is
+        // per document, so chunk boundaries must not reset it.
+        if (state.MaxTokens > 0)
+            _maxTokens = state.MaxTokens;
+        _tokenCount = state.TokenCount;
         _needsMoreData = false;
         // Only a genuinely resumed reader has already passed the BOM.
         _bomChecked = state.BytesConsumed > 0 || state.Depth > 0;
@@ -978,9 +1006,10 @@ public ref struct YamlReader : ITokenReader, ITransactionalTokenReader, IFusedTo
         // from a block value without a new reader API. Tokens that have an inline value set
         // it below, so nothing that reads a scalar changes.
         _valueSpan = default;
-        if (++_tokenCount > MaxTokens)
+        if (++_tokenCount > _maxTokens)
             throw new FormatException(
-                $"Exceeded maximum token count of {MaxTokens}; likely an infinite loop in YAML parsing"
+                $"Exceeded the configured YAML token budget of {_maxTokens} tokens; "
+                    + "raise YamlOptions.MaxTokens to read a larger document."
             );
         if (_replayAnchorIdx >= -1 && _replayIndex < _replayPairCount)
         {

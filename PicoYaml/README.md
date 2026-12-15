@@ -238,6 +238,7 @@ JSON and MessagePack.
 
 - `Indented` — additionally indents sequence items under their key (nested block mappings are always indented; default: compact sequence items)
 - `DefaultIgnoreCondition` — accepted for API uniformity; a null **member** is always omitted (see [Null Handling](#null-handling))
+- `MaxTokens` — the **token budget** a read enforces for one document; default `100_000`. This is **our budget, not a YAML limit**: YAML sets no token count, so a document that needs more tokens is not invalid — raise the value to read it. Exceeding it throws `FormatException` whose message names `YamlOptions.MaxTokens`. The budget covers the whole document on `Deserialize` and on `DeserializeFromStreamAsync` alike (a chunk boundary neither resets the count nor drops the value), and it is the same parameter the reader takes directly: `new YamlReader(data, maxTokens: 100_000)`.
 
 ## Null Handling
 

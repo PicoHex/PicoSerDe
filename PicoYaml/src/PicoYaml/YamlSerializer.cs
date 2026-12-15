@@ -36,7 +36,17 @@ public static partial class YamlSerializer
         where T : allows ref struct => SerializerFacade<YamlFormat>.Register(handler);
 
     /// <summary>
+    /// Register serializer + deserializer delegates (SG primary path). The deserializer
+    /// receives the per-call <see cref="YamlOptions"/>, so <see cref="YamlOptions.MaxTokens"/>
+    /// reaches the <see cref="YamlReader"/>.
+    /// </summary>
+    public static void Register<T>(SerDelegate<T> serializer, DeserializeDelegate<T> deserializer)
+        where T : allows ref struct =>
+        SerializerFacade<YamlFormat>.Register(serializer, deserializer);
+
+    /// <summary>
     /// Register serializer + deserializer (compat path for hand-written ISerializer/IDeserializer).
+    /// Options are not forwarded to hand-written implementations.
     /// </summary>
     public static void Register<T>(ISerializer<T> serializer, IDeserializer<T> deserializer) =>
         SerializerFacade<YamlFormat>.Register(serializer, deserializer);
@@ -122,7 +132,7 @@ public static partial class YamlSerializer
         // the payload and use the synchronous path, which is always correct.
         using var ms = new MemoryStream();
         await stream.CopyToAsync(ms, ct);
-        return Deserialize<T>(ms.GetBuffer().AsSpan(0, (int)ms.Length))!;
+        return Deserialize<T>(ms.GetBuffer().AsSpan(0, (int)ms.Length), options)!;
     }
 
     private static ReadStatus Step<T>(
@@ -138,7 +148,8 @@ public static partial class YamlSerializer
     )
         where T : notnull
     {
-        var reader = new YamlReader(buffer, isFinalBlock, state);
+        var opts = (YamlOptions?)options;
+        var reader = new YamlReader(buffer, isFinalBlock, state, opts?.MaxTokens ?? 100_000);
         var status = func(ref reader, partial, out result);
         next = reader.ExportState();
         advanceTo = next.Position;

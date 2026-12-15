@@ -27,8 +27,10 @@ __PicoSerDe_FormatCapabilities_Probe.FormatCapabilities_Probe_S11bYamlPartner_bd
 }
 } }
 file readonly struct S11bYaml_YD : IDeserializer<S11bYaml> {
-public S11bYaml Deserialize(ReadOnlySpan<byte> d) {
-var r = new YamlReader(d);
+public S11bYaml Deserialize(ReadOnlySpan<byte> d) => Deserialize(d, null);
+public S11bYaml Deserialize(ReadOnlySpan<byte> d, global::PicoSerDe.Core.SerOptions? options) {
+var __opts = (global::PicoYaml.YamlOptions?)options;
+var r = new YamlReader(d, maxTokens: __opts?.MaxTokens ?? 100_000);
 var o = new S11bYaml();
 if (!r.Read()) return o;
 while (true) {
@@ -114,6 +116,6 @@ result = o;
 return ReadStatus.Success;
 }
 }
-file static class S11bYaml_YR { [ModuleInitializer] internal static void R() { YamlSerializer.Register<S11bYaml>(new S11bYaml_YS(), new S11bYaml_YD());
+file static class S11bYaml_YR { [ModuleInitializer] internal static void R() { YamlSerializer.Register<S11bYaml>(new S11bYaml_YS().Serialize, new S11bYaml_YD().Deserialize);
 YamlSerializer.RegisterStreaming<S11bYaml>(S11bYaml_YamlStreaming.DeserializeStreaming);
 } }

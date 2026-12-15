@@ -19,8 +19,10 @@ yw.WriteNumber(__kvp.Value);
 yw.WriteEndMapping();
 } }
 file readonly struct S9Yaml_YD : IDeserializer<S9Yaml> {
-public S9Yaml Deserialize(ReadOnlySpan<byte> d) {
-var r = new YamlReader(d);
+public S9Yaml Deserialize(ReadOnlySpan<byte> d) => Deserialize(d, null);
+public S9Yaml Deserialize(ReadOnlySpan<byte> d, global::PicoSerDe.Core.SerOptions? options) {
+var __opts = (global::PicoYaml.YamlOptions?)options;
+var r = new YamlReader(d, maxTokens: __opts?.MaxTokens ?? 100_000);
 var o = new S9Yaml();
 if (!r.Read()) return o;
 while (true) {
@@ -94,6 +96,6 @@ result = o;
 return ReadStatus.Success;
 }
 }
-file static class S9Yaml_YR { [ModuleInitializer] internal static void R() { YamlSerializer.Register<S9Yaml>(new S9Yaml_YS(), new S9Yaml_YD());
+file static class S9Yaml_YR { [ModuleInitializer] internal static void R() { YamlSerializer.Register<S9Yaml>(new S9Yaml_YS().Serialize, new S9Yaml_YD().Deserialize);
 YamlSerializer.RegisterStreaming<S9Yaml>(S9Yaml_YamlStreaming.DeserializeStreaming);
 } }

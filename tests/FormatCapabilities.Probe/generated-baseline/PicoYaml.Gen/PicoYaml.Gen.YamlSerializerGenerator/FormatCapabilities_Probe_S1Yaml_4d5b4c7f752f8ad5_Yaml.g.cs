@@ -18,8 +18,10 @@ yw.WriteSequenceItem(__item);
 yw.WriteEndSequence();
 } }
 file readonly struct S1Yaml_YD : IDeserializer<S1Yaml> {
-public S1Yaml Deserialize(ReadOnlySpan<byte> d) {
-var r = new YamlReader(d);
+public S1Yaml Deserialize(ReadOnlySpan<byte> d) => Deserialize(d, null);
+public S1Yaml Deserialize(ReadOnlySpan<byte> d, global::PicoSerDe.Core.SerOptions? options) {
+var __opts = (global::PicoYaml.YamlOptions?)options;
+var r = new YamlReader(d, maxTokens: __opts?.MaxTokens ?? 100_000);
 var o = new S1Yaml();
 if (!r.Read()) return o;
 while (true) {
@@ -151,6 +153,6 @@ result = o;
 return ReadStatus.Success;
 }
 }
-file static class S1Yaml_YR { [ModuleInitializer] internal static void R() { YamlSerializer.Register<S1Yaml>(new S1Yaml_YS(), new S1Yaml_YD());
+file static class S1Yaml_YR { [ModuleInitializer] internal static void R() { YamlSerializer.Register<S1Yaml>(new S1Yaml_YS().Serialize, new S1Yaml_YD().Deserialize);
 YamlSerializer.RegisterStreaming<S1Yaml>(S1Yaml_YamlStreaming.DeserializeStreaming);
 } }
