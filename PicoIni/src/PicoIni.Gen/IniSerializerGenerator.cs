@@ -365,6 +365,136 @@ public sealed class IniSerializerGenerator : IIncrementalGenerator
         return builder;
     }
 
+    // ── Dictionary VALUE kinds with no emitter arm (PICOSERDE006) ────────────────
+    //
+    // A `Dictionary<string,T>` member is read by ONE switch (the dict arm of
+    // EmitIniWhileLoop). Kinds it had no arm for fell into a catch-all that emitted
+    // `obj.D[__dk] = Encoding.UTF8.GetString(reader.GetStringRaw())` — a CS0029 in the
+    // generated file whenever T is not `string`: measured for double, float, bool, decimal,
+    // Guid, DateTime, TimeSpan, DateOnly, TimeOnly and enum (ten kinds).
+    //
+    // Which verdict that is (AGENTS.md, format capability rule): INI carries a value as opaque
+    // text, so the format holds every one of those kinds (S9 x ini is ✅) — the missing arm is
+    // OURS. That is a ⏸ debt, reported as PICOSERDE006 through the SAME shared descriptor JSON
+    // already uses (GenInfrastructure.ReportMemberKindNotEmittable: ⏸ marker, `reopen:` pointer,
+    // "not a limit of the format"), and the member is dropped before any emitter sees it — the
+    // shape PICOSERDE008 already uses for an unwritable key. Nothing about the comma-joined
+    // value-level encoding (V = 1,2,3, the value-level exception) is touched here: a scalar
+    // LIST is a different member kind with its own arm.
+
+    /// <summary>
+    /// True when the INI dictionary-value READ arm has a form for <paramref name="kind"/> — the
+    /// arm labels spelled here ONCE, so the pre-scan and the emit switch cannot drift: a new
+    /// <c>else if</c> in <see cref="EmitIniWhileLoop"/>'s dict arm must be added here too, or
+    /// <c>PICOSERDE006</c> fires on a kind that IS emitted.
+    /// <para>
+    /// <c>any</c> (<c>object</c>) is here because the string branch COMPILES for it: the raw text
+    /// is assignable to <c>object</c> without a conversion, which is what the old catch-all did.
+    /// Everything else without a case — the ten kinds listed above — is the gap.
+    /// </para>
+    /// </summary>
+    private static bool IniDictValueKindHasEmitter(string? kind) =>
+        kind
+            is "int32"
+                or "int16"
+                or "uint16"
+                or "sbyte"
+                or "byte"
+                or "uint32"
+                or "int64"
+                or "uint64"
+                or "string"
+                or "any";
+
+    /// <summary>
+    /// Reports <c>PICOSERDE006</c> for every dictionary member whose VALUE kind has no arm in the
+    /// dict-value read emitter and returns the type list WITHOUT those members.
+    /// <para>
+    /// A pre-scan rather than a diagnostic at the emit site, for the reason JSON's
+    /// <c>ReportMemberKindsWithoutAnEmitter</c> gives: the emit helpers are static and receive no
+    /// <c>SourceProductionContext</c>, and the drop has to happen BEFORE the emitters run — a
+    /// member whose arm is missing must not be emitted at all, or the generated file stays the
+    /// non-compiling one this diagnostic just refused.
+    /// </para>
+    /// </summary>
+    private static ImmutableArray<TypeInfo> DropUnsupportedDictValues(
+        SourceProductionContext spc,
+        ImmutableArray<TypeInfo> types
+    )
+    {
+        var reported = new HashSet<string>(StringComparer.Ordinal);
+        ImmutableArray<TypeInfo>.Builder? replaced = null;
+        for (var i = 0; i < types.Length; i++)
+        {
+            var t = types[i];
+            var typeName = string.IsNullOrEmpty(t.FullyQualifiedName)
+                ? t.Name
+                : t.FullyQualifiedName;
+            var props = KeepEmittableDictValues(spc, reported, typeName, t.Properties);
+            if (ReferenceEquals(props, t.Properties))
+            {
+                replaced?.Add(t);
+                continue;
+            }
+            replaced ??= CopyFirst(types, i);
+            replaced.Add(t with { Properties = props });
+        }
+        return replaced is null ? types : replaced.ToImmutable();
+    }
+
+    /// <summary>The member-level half of <see cref="DropUnsupportedDictValues"/>.</summary>
+    private static ImmutableArray<PropertyInfo> KeepEmittableDictValues(
+        SourceProductionContext spc,
+        HashSet<string> reported,
+        string typeName,
+        ImmutableArray<PropertyInfo> properties
+    )
+    {
+        if (properties.IsDefaultOrEmpty)
+            return properties;
+
+        ImmutableArray<PropertyInfo>.Builder? kept = null;
+        for (var i = 0; i < properties.Length; i++)
+        {
+            var p = properties[i];
+            if (p.TypeKind != "dict" || IniDictValueKindHasEmitter(p.ElementTypeKind))
+            {
+                kept?.Add(p);
+                continue;
+            }
+
+            ReportDictValueKindWithoutAnEmitter(spc, reported, typeName, p);
+            kept ??= CopyFirst(properties, i);
+        }
+        return kept is null ? properties : kept.ToImmutable();
+    }
+
+    /// <summary>
+    /// One <c>PICOSERDE006</c> site, deduplicated by (type, member, kind): a type appears once per
+    /// pipeline entry, and the same member must warn once.
+    /// </summary>
+    private static void ReportDictValueKindWithoutAnEmitter(
+        SourceProductionContext spc,
+        HashSet<string> reported,
+        string typeName,
+        PropertyInfo p
+    )
+    {
+        if (IniDictValueKindHasEmitter(p.ElementTypeKind))
+            return;
+        var kind = p.ElementTypeKind ?? "(none)";
+        if (!reported.Add(typeName + "::" + p.Name + "::" + kind))
+            return;
+        PicoSerDe.Gen.GenInfrastructure.ReportMemberKindNotEmittable(
+            spc,
+            Config.FormatTag,
+            typeName,
+            p.Name,
+            p.TypeFullName,
+            kind
+        );
+    }
+
     // ── Source generation ──
 
     private static void GenerateAll(SourceProductionContext spc, ImmutableArray<TypeInfo> types)
@@ -372,6 +502,9 @@ public sealed class IniSerializerGenerator : IIncrementalGenerator
         // A key the INI grammar cannot carry is answered at generation time and the member
         // is dropped before any emitter sees it (PICOSERDE008).
         types = DropUnwritableKeys(spc, types);
+        // A dictionary value kind this generator has no read arm for is OUR gap (⏸): report
+        // PICOSERDE006 and drop the member before any emitter sees it.
+        types = DropUnsupportedDictValues(spc, types);
 
         // Recursive members cannot be represented by INI sections: surface the
         // per-format skip as the shared PICOSERDE003 diagnostic.
@@ -932,7 +1065,7 @@ public sealed class IniSerializerGenerator : IIncrementalGenerator
                     s.Append(dicts[di].Name);
                     s.AppendLine("[__dk] = __dv; }");
                 }
-                else if (dicts[di].ElementTypeKind == "string")
+                else if (dicts[di].ElementTypeKind is "string" or "any")
                 {
                     s.Append("obj.");
                     s.Append(dicts[di].Name);
@@ -940,9 +1073,12 @@ public sealed class IniSerializerGenerator : IIncrementalGenerator
                 }
                 else
                 {
-                    s.Append("obj.");
-                    s.Append(dicts[di].Name);
-                    s.AppendLine("[__dk] = Encoding.UTF8.GetString(reader.GetStringRaw()); }");
+                    // PICOSERDE006: a value kind this generator has no READ arm for. The
+                    // pre-scan (DropUnsupportedDictValues) already reported it and dropped the
+                    // member, so this is the last resort — the same second half JSON's emitter
+                    // has (EmitUnsupportedMemberKindThrow): a throw, never the string assignment
+                    // that used to sit here and produce CS0029 in the consumer's generated file.
+                    EmitUnsupportedDictValueKindThrow(s, dicts[di].ElementTypeKind);
                 }
                 s.AppendLine("                }");
             }
@@ -1705,6 +1841,27 @@ public sealed class IniSerializerGenerator : IIncrementalGenerator
     /// </summary>
     private static bool IniDictValueNeedsText(string? valueKind) =>
         valueKind is "uint64" or "uint32" or "int16" or "uint16" or "byte" or "sbyte" or "float32";
+
+    /// <summary>
+    /// Emits the last resort of a dictionary-VALUE read arm: a throw.
+    /// <para>
+    /// The arm this replaces assigned <c>Encoding.UTF8.GetString(...)</c> to whatever the
+    /// dictionary's value slot held — fine for <c>string</c> and <c>object</c>, and a hard
+    /// <c>CS0029</c> for every other kind (ten of them, measured). Failing at the value is the
+    /// honest half; the build-log half is <c>PICOSERDE006</c>, reported once per member by
+    /// <see cref="DropUnsupportedDictValues"/>, which also drops the member so this arm is not
+    /// reached on a real build today.
+    /// </para>
+    /// </summary>
+    private static void EmitUnsupportedDictValueKindThrow(StringBuilder s, string? kind)
+    {
+        s.Append(
+            "throw new System.NotSupportedException(\"PICOSERDE006: this generator has no INI emitter for a dictionary value of kind '"
+        );
+        s.Append(PicoSerDe.Gen.GenInfrastructure.EscapeCSharpString(kind ?? "(none)"));
+        s.Append("'.\"); }");
+        s.AppendLine();
+    }
 
     private static void EmitKeyDispatch(
         StringBuilder s,
