@@ -22,9 +22,9 @@ M:PicoYaml.YamlDateTimeFormatAttribute..ctor(string format) : void
 M:PicoYaml.YamlIgnoreAttribute..ctor() : void
 M:PicoYaml.YamlKeyAttribute..ctor(string key) : void
 M:PicoYaml.YamlOptions..ctor() : void
-M:PicoYaml.YamlReader..ctor(System.Buffers.ReadOnlySequence`1<byte> data, bool isFinalBlock = true) : void
-M:PicoYaml.YamlReader..ctor(System.Buffers.ReadOnlySequence`1<byte> data, bool isFinalBlock, PicoYaml.YamlReaderState state) : void
-M:PicoYaml.YamlReader..ctor(System.ReadOnlySpan`1<byte> data, bool isFinalBlock = true) : void
+M:PicoYaml.YamlReader..ctor(System.Buffers.ReadOnlySequence`1<byte> data, bool isFinalBlock = true, int maxTokens = 100000) : void
+M:PicoYaml.YamlReader..ctor(System.Buffers.ReadOnlySequence`1<byte> data, bool isFinalBlock, PicoYaml.YamlReaderState state, int maxTokens = 100000) : void
+M:PicoYaml.YamlReader..ctor(System.ReadOnlySpan`1<byte> data, bool isFinalBlock = true, int maxTokens = 100000) : void
 M:PicoYaml.YamlReader.Dispose() : void
 M:PicoYaml.YamlReader.ExportState() : PicoYaml.YamlReaderState
 M:PicoYaml.YamlReader.Mark() : void override
@@ -57,6 +57,7 @@ M:PicoYaml.YamlSerializer.RegisterDeserializer``1(PicoSerDe.Core.IDeserializer`1
 M:PicoYaml.YamlSerializer.RegisterStreaming``1(PicoSerDe.Core.StreamingFunc`2<PicoYaml.YamlReader, T> func) : void static
 M:PicoYaml.YamlSerializer.Register``1(PicoSerDe.Core.ISerializer`1<T> serializer, PicoSerDe.Core.IDeserializer`1<T> deserializer) : void static
 M:PicoYaml.YamlSerializer.Register``1(PicoSerDe.Core.SerDelegate`1<T> handler) : void static
+M:PicoYaml.YamlSerializer.Register``1(PicoSerDe.Core.SerDelegate`1<T> serializer, PicoSerDe.Core.DeserializeDelegate`1<T> deserializer) : void static
 M:PicoYaml.YamlSerializer.SerializeCustom``1(System.Buffers.IBufferWriter`1<byte> writer, T value) : void static
 M:PicoYaml.YamlSerializer.SerializeToUtf8Bytes``1(T value, PicoYaml.YamlOptions options = null) : byte[] static
 M:PicoYaml.YamlSerializer.Serialize``1(System.Buffers.IBufferWriter`1<byte> writer, T value, PicoYaml.YamlOptions options = null) : void static
@@ -97,6 +98,7 @@ M:PicoYaml.YamlWriter.WriteUInt64(ulong value) : void
 P:PicoYaml.YamlKeyAttribute.Key : string { get; }
 P:PicoYaml.YamlOptions.DefaultIgnoreCondition : PicoSerDe.Core.PicoIgnoreCondition { get; set; }
 P:PicoYaml.YamlOptions.Indented : bool { get; set; }
+P:PicoYaml.YamlOptions.MaxTokens : int { get; set; }
 P:PicoYaml.YamlReader.BytesConsumed : long { get; }
 P:PicoYaml.YamlReader.Depth : int { get; }
 P:PicoYaml.YamlReader.HasCountedCollections : bool { get; }
