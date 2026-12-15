@@ -220,16 +220,319 @@ public sealed class TomlSerializerGenerator : IIncrementalGenerator
     private static string? GetTomlDateTimeFormat(IPropertySymbol p) =>
         AttributeLookup.GetString(p, "PicoToml", "TomlDateTimeFormatAttribute", Arity.AtLeastOne);
 
-    // ── Source generation ──
+    // ── PICOSERDE006: "does this generator have an arm for this member?" ──────────────
+    //
+    // The question the JSON generator answers with `MemberKindHasEmitter` and
+    // `ReportMemberKindsWithoutAnEmitter` (one shared descriptor, one shared message, one
+    // report function: `GenInfrastructure.ReportMemberKindNotEmittable`). What is TOML's own
+    // is only the ANSWER — which kinds its emit switches really have an arm for — because
+    // that answer lives in six switches whose arm sets had drifted apart:
+    //
+    //   * `EmitSerializeListElement` / `EmitDeserializeListElementTemp` (the sequence leaf,
+    //     also the leaf of `List<List<T>>`): NO arm for decimal, guid, datetime, timespan,
+    //     dateonly, timeonly, enum — `List<decimal>` fell to a `default:` that appends a
+    //     STRING to a `List<decimal>` (CS1503);
+    //   * `EmitDictRead`, the inline-table dict reader in `EmitDeserializeProp`, and the two
+    //     `GenDictInner` switches: `Dictionary<string,float>` had an arm in three of the four
+    //     and not in the inline one (CS0029), `Dictionary<string,DateTime>` in two of four.
+    //
+    // Two arms were worse than missing — one spelled `decimal.Parse(…), out var __dv);`, which
+    // is not C# at all (CS1002), and one wrote the GENERATOR's own type name
+    // (`PicoSerDe.Gen.ScalarReadEmit.TryParse`, a method that does not exist) into the user's
+    // compilation (CS0234). Both are deleted below: the kind has no emitter here, so there is
+    // no arm to fix.
+    //
+    // The verdict is the shared ⏸ one — TOML can hold every one of these shapes (a scalar is a
+    // value, a number is a number), so the missing arm is OUR debt and the message carries a
+    // `reopen:` pointer. The build log gets PICOSERDE006 and the member is DROPPED, so the rest
+    // of the document still writes and reads.
+
+    /// <summary>
+    /// True when a descriptor the shared extractor resolved as the EMPTY OBJECT shape is in fact
+    /// one of .NET's built-in scalar types this format's resolver cannot name.
+    /// <para>
+    /// <c>char</c> is the one that matters: <c>TypeKindResolver</c>'s
+    /// <c>SpecialType.System_Char</c> arm is gated on <c>Decision.ScalarKindResolves</c>, which
+    /// all four non-JSON formats answer <c>DropMember</c> — so the type falls through to the
+    /// empty-object arm (a struct with no public instance member) and arrives here as kind
+    /// <c>object</c> named <c>char</c>. TOML has no <c>char</c> arm anywhere: the writer emitted
+    /// one EMPTY table per element (<c>[[V]]</c> with nothing under it) and the reader built
+    /// <c>new char()</c>, i.e. <c>'\0'</c>. Silent loss, so it is treated as "no emitter".
+    /// </para>
+    /// A real zero-member class (<c>class Mark { }</c>) is NOT this: it is named, and TOML
+    /// writes it as the empty table it is.
+    /// </summary>
+    private static bool IsUnnamedScalarObject(string? kind, string? typeName) =>
+        kind == "object" && typeName is "char" or "System.Char";
+
+    /// <summary>
+    /// The kinds a SEQUENCE LEAF has an arm for, in BOTH halves (the write switch
+    /// <see cref="EmitSerializeListElement"/> and the read switch
+    /// <see cref="EmitDeserializeListElementTemp"/>, which is also the leaf of
+    /// <c>List&lt;List&lt;T&gt;&gt;</c>).
+    /// <para>
+    /// <c>dict</c> is deliberately absent even though the WRITE switch has an arm for it: that
+    /// arm calls a <c>TomlDictInner</c> helper the collector only generates for a dict that is a
+    /// MEMBER or another dict's value, so a dict ELEMENT was CS0400. <c>char</c> (an unnamed
+    /// scalar object) is absent for the reason on <see cref="IsUnnamedScalarObject"/>;
+    /// <c>any</c> is present because an <c>object</c> element really is text in TOML and both
+    /// switches' former <c>default:</c> arms did exactly that.
+    /// </para>
+    /// </summary>
+    private static bool SequenceLeafKindHasEmitter(string? kind, string? typeName) =>
+        kind
+            is "string"
+                or "int32"
+                or "int64"
+                or "int16"
+                or "uint16"
+                or "sbyte"
+                or "byte"
+                or "uint32"
+                or "uint64"
+                or "float32"
+                or "float64"
+                or "boolean"
+                or "any"
+        || (kind == "object" && !IsUnnamedScalarObject(kind, typeName));
+
+    /// <summary>
+    /// The kinds a DICTIONARY VALUE has an arm for in ALL FOUR switches that read one
+    /// (<see cref="EmitDictRead"/>, the inline-table reader in <see cref="EmitDeserializeProp"/>,
+    /// and the two <c>GenDictInner</c> halves). The intersection, not the union: a kind that has
+    /// an arm in three and not the fourth is exactly what CS0029 was.
+    /// <para>
+    /// <c>float32</c> is the measured case (<c>Dictionary&lt;string,float&gt;</c>): the section
+    /// reader has the arm, the inline-table reader never did. <c>datetime</c>, <c>decimal</c>,
+    /// <c>guid</c>, <c>timespan</c>, <c>dateonly</c>, <c>timeonly</c> and <c>enum</c> are each
+    /// missing from at least one. <c>object</c> and <c>dict</c> are present — and a collection
+    /// value is answered by the caller, which asks the sequence-leaf question of the innermost
+    /// element (<see cref="LeafOf"/>).
+    /// </para>
+    /// </summary>
+    private static bool DictValueKindHasEmitter(string? kind, string? typeName) =>
+        kind
+            is "string"
+                or "int32"
+                or "int64"
+                or "int16"
+                or "uint16"
+                or "sbyte"
+                or "byte"
+                or "uint32"
+                or "uint64"
+                or "float64"
+                or "boolean"
+                or "any"
+                or "dict"
+        || (kind == "object" && !IsUnnamedScalarObject(kind, typeName));
+
+    /// <summary>
+    /// The descriptor of the INNERMOST element of a collection chain: the one whose
+    /// <see cref="PropertyInfo.ElementTypeKind"/> is the kind the leaf emit switches actually
+    /// switch on (<c>List&lt;List&lt;decimal&gt;&gt;</c> → the descriptor whose element kind is
+    /// <c>decimal</c>). Both the nested-array walk and the dictionary value-collection reader
+    /// descend one descriptor per level the same way, so this walks the chain they walk.
+    /// </summary>
+    private static PropertyInfo LeafOf(PropertyInfo node) => LeafOf(node, out _);
+
+    private static PropertyInfo LeafOf(PropertyInfo node, out bool descended)
+    {
+        var cur = node;
+        descended = false;
+        while (
+            PicoSerDe.Gen.CollectionKinds.IsSequence(cur.ElementTypeKind)
+            && cur.NestedProperties.Length > 0
+        )
+        {
+            cur = cur.NestedProperties[0];
+            descended = true;
+        }
+        return cur;
+    }
+
+    /// <summary>
+    /// Does this generator have a write AND a read arm for <paramref name="p"/>? The one
+    /// predicate <see cref="DropMembersWithoutAnEmitter"/> and the switches' own
+    /// <c>default:</c> throws share.
+    /// <para>
+    /// A member outside the collection branches is only ever dropped for one reason
+    /// (<see cref="IsUnnamedScalarObject"/>): every scalar kind the shared extractor lets
+    /// through for this format has an arm in <see cref="EmitDeserializeProp"/> — including
+    /// <c>any</c>, which reads and writes TEXT on purpose (a TOML value is text;
+    /// <c>AnyMemberCrossFormatTests</c> pins that an <c>object?</c> member comes back as the
+    /// string it was written as).
+    /// </para>
+    /// </summary>
+    private static bool MemberHasAnEmitter(PropertyInfo p)
+    {
+        // [TomlConverter]: the converter's own Write/Read is the emitter.
+        if (p.ConverterTypeFullName is not null)
+            return true;
+        if (PicoSerDe.Gen.CollectionKinds.IsSequence(p.TypeKind))
+        {
+            var leaf = LeafOf(p, out var descended);
+            // An object ELEMENT of a nested chain reaches the inline-table reader, which needs
+            // members to read (`EmitDeserializeInlineTableElement`); a flat `List<Mark>` goes
+            // through the array-of-tables path and takes the zero-member shape as well.
+            if (leaf.ElementTypeKind == "object" && descended && leaf.NestedProperties.Length == 0)
+                return false;
+            return SequenceLeafKindHasEmitter(leaf.ElementTypeKind, leaf.ElementTypeName);
+        }
+        if (p.TypeKind == "dict")
+        {
+            if (PicoSerDe.Gen.CollectionKinds.IsSequence(p.ElementTypeKind))
+            {
+                var leaf = LeafOf(p);
+                return SequenceLeafKindHasEmitter(leaf.ElementTypeKind, leaf.ElementTypeName);
+            }
+            if (p.ElementTypeKind == "dict" && p.NestedProperties.Length > 0)
+                return MemberHasAnEmitter(p.NestedProperties[0]);
+            return DictValueKindHasEmitter(p.ElementTypeKind, p.ElementTypeName);
+        }
+        return !IsUnnamedScalarObject(p.TypeKind, p.TypeFullName);
+    }
+
+    /// <summary>
+    /// Drops every member whose C# kind has no arm in this generator's emit switches and reports
+    /// <c>PICOSERDE006</c> for it: the TOML half of the shape the JSON generator already had
+    /// (<see cref="PicoSerDe.Gen.GenInfrastructure.ReportMemberKindNotEmittable"/> — the same
+    /// descriptor, the same ⏸ verdict, the same <c>reopen:</c> pointer, and no claim about the
+    /// wire format). Runs before <c>CollectNestedTypes</c>, so a dropped member's element type
+    /// never gets an orphan inner helper either.
+    /// </summary>
+    private static ImmutableArray<TypeInfo> DropMembersWithoutAnEmitter(
+        SourceProductionContext spc,
+        ImmutableArray<TypeInfo> types
+    )
+    {
+        var reported = new HashSet<string>(StringComparer.Ordinal);
+        var result = ImmutableArray.CreateBuilder<TypeInfo>(types.Length);
+        foreach (var t in types)
+        {
+            var props = PruneProperties(spc, reported, t.FullyQualifiedName, t.Properties);
+            result.Add(props.Length == t.Properties.Length ? t : t with { Properties = props });
+        }
+        return result.ToImmutable();
+    }
+
+    /// <summary>
+    /// One property list through <see cref="MemberHasAnEmitter"/>, recursing into every nested
+    /// descriptor chain (a nested object's members, an object list's element type, a nested
+    /// list's levels) — those live INSIDE the parent's descriptor, so pruning only the top-level
+    /// list would leave a nested helper emitting the broken arm.
+    /// </summary>
+    private static ImmutableArray<PropertyInfo> PruneProperties(
+        SourceProductionContext spc,
+        HashSet<string> reported,
+        string? typeName,
+        ImmutableArray<PropertyInfo> props
+    )
+    {
+        if (props.IsDefaultOrEmpty)
+            return props;
+        var kept = ImmutableArray.CreateBuilder<PropertyInfo>(props.Length);
+        var changed = false;
+        foreach (var p in props)
+        {
+            if (!MemberHasAnEmitter(p))
+            {
+                changed = true;
+                ReportMemberKindWithoutAnEmitter(spc, reported, typeName, p);
+                continue;
+            }
+            var nested = PruneProperties(spc, reported, NestedOwnerName(p), p.NestedProperties);
+            if (nested.Length != p.NestedProperties.Length)
+            {
+                changed = true;
+                kept.Add(p with { NestedProperties = nested });
+            }
+            else
+                kept.Add(p);
+        }
+        return changed ? kept.ToImmutable() : props;
+    }
+
+    /// <summary>
+    /// The type a nested descriptor chain belongs to, so a <c>PICOSERDE006</c> about a member of
+    /// a NESTED type names that type and not the document that happens to reach it.
+    /// </summary>
+    private static string? NestedOwnerName(PropertyInfo p) =>
+        p.TypeKind == "object" ? p.TypeFullName : p.ElementTypeFullName ?? p.ElementTypeName;
+
+    /// <summary>
+    /// One <c>PICOSERDE006</c> site, deduplicated. The message, the descriptor and the ⏸ /
+    /// <c>reopen:</c> wording are the shared ones; only the kind string is ours — it names the
+    /// kind that has no arm, which for a collection is the ELEMENT kind the emit switch actually
+    /// switches on, not the member's own <c>list</c>/<c>array</c>/<c>dict</c>.
+    /// </summary>
+    private static void ReportMemberKindWithoutAnEmitter(
+        SourceProductionContext spc,
+        HashSet<string> reported,
+        string? typeName,
+        PropertyInfo p
+    )
+    {
+        var kind =
+            PicoSerDe.Gen.CollectionKinds.IsSequence(p.TypeKind)
+            || (p.TypeKind == "dict" && p.ElementTypeKind is not null)
+                ? LeafOf(p).ElementTypeKind ?? p.TypeKind
+                : p.TypeKind;
+        if (!reported.Add((typeName ?? "(unknown)") + "::" + p.Name + "::" + kind))
+            return;
+        PicoSerDe.Gen.GenInfrastructure.ReportMemberKindNotEmittable(
+            spc,
+            Config.FormatTag,
+            typeName,
+            p.Name,
+            p.TypeFullName,
+            kind
+        );
+    }
+
+    /// <summary>
+    /// The runtime half of <c>PICOSERDE006</c>, in the shape the JSON generator emits
+    /// (<c>JsonSerializerGenerator.EmitUnsupportedMemberKindThrow</c>): a kind with no arm THROWS
+    /// where the value would be written or read. <see cref="DropMembersWithoutAnEmitter"/> runs
+    /// first and drops such a member before any emitter sees it, so this statement is reachable
+    /// only by a kind the predicate does not know about — which is the case it exists for. It
+    /// replaces a <c>default:</c> that emitted <c>Encoding.UTF8.GetString(r.ValueSpan)</c> into a
+    /// target that is not a string.
+    /// </summary>
+    private static void EmitUnsupportedKindThrow(
+        StringBuilder s,
+        string pad,
+        string? kind,
+        string position
+    )
+    {
+        s.Append(pad);
+        s.Append(
+            "throw new System.NotSupportedException(\"PICOSERDE006: this generator has no TOML emitter for a "
+        );
+        s.Append(position);
+        s.Append(" of kind '");
+        s.Append(PicoSerDe.Gen.GenInfrastructure.EscapeCSharpString(kind ?? "(none)"));
+        s.AppendLine("'.\");");
+    }
 
     private static void GenerateAll(SourceProductionContext spc, ImmutableArray<TypeInfo> types)
     {
         var nestedTypes = new Dictionary<string, ImmutableArray<PropertyInfo>>();
-        var validTypes = types
-            .Where(t =>
-                !string.IsNullOrEmpty(t.FullyQualifiedName) && !string.IsNullOrEmpty(t.Name)
-            )
-            .ToArray();
+        // PICOSERDE006 first: a member this generator has no arm for is DROPPED here, so the
+        // emit switches below never see it and the rest of the document still round-trips.
+        // `types` itself is the pruned array — the serializer for each type is built from the
+        // `typeMap` loop below, which reads `types`, so pruning only `validTypes` would report
+        // the member as dropped and then emit it anyway.
+        types = DropMembersWithoutAnEmitter(
+            spc,
+            types
+                .Where(t =>
+                    !string.IsNullOrEmpty(t.FullyQualifiedName) && !string.IsNullOrEmpty(t.Name)
+                )
+                .ToImmutableArray()
+        );
+        var validTypes = types.ToArray();
         foreach (var t in validTypes)
             PicoSerDe.Gen.GenInfrastructure.CollectNestedTypes(t, nestedTypes);
 
@@ -577,8 +880,11 @@ public sealed class TomlSerializerGenerator : IIncrementalGenerator
                     "            if (__kvp.Value != null) tw.WriteKeyValue(__kvp.Key, __kvp.Value.ToString()!);"
                 );
                 break;
+            // No arm: a kind outside the table (a bare value written as text would not be
+            // readable back as what it is) — PICOSERDE006, and the drop predicate has already
+            // removed the member. See DropMembersWithoutAnEmitter.
             default:
-                s.AppendLine("            tw.WriteKeyValue(__kvp.Key, __kvp.Value.ToString());");
+                EmitUnsupportedKindThrow(s, "            ", dp.ElementTypeKind, "dictionary value");
                 break;
         }
         s.AppendLine("        }");
@@ -649,10 +955,14 @@ public sealed class TomlSerializerGenerator : IIncrementalGenerator
                 );
                 s.AppendLine("            o[__dk] = __dv;");
                 break;
-            case "guid":
-                s.AppendLine(
-                    "            PicoSerDe.Gen.ScalarReadEmit.TryParse(r.ValueSpan, out var __dv); o[__dk] = __dv;"
-                );
+            // `guid` had an arm here and it was the worst kind of arm: it wrote the
+            // GENERATOR's own type name into the user's compilation — `PicoSerDe.Gen.
+            // ScalarReadEmit.TryParse`, a method that does not exist — so the consumer's build
+            // failed with CS0234. It is deleted, not fixed: no dictionary-value switch beside
+            // this one (EmitDictRead, the inline-table reader) has a `guid` arm either, so the
+            // kind has no emitter in this position and PICOSERDE006 drops the member.
+            case "any":
+                s.AppendLine("            o[__dk] = Encoding.UTF8.GetString(r.ValueSpan);");
                 break;
             case "object":
             {
@@ -677,7 +987,7 @@ public sealed class TomlSerializerGenerator : IIncrementalGenerator
                 break;
             }
             default:
-                s.AppendLine("            o[__dk] = Encoding.UTF8.GetString(r.ValueSpan);");
+                EmitUnsupportedKindThrow(s, "            ", dp.ElementTypeKind, "dictionary value");
                 break;
         }
         s.AppendLine("        }");
@@ -2403,38 +2713,17 @@ public sealed class TomlSerializerGenerator : IIncrementalGenerator
                 s.Append(dp.Name);
                 s.AppendLine("[__dk] = __dv;");
                 break;
-            case "guid":
-                s.AppendLine();
-                s.Append(pad);
-                s.AppendLine(
-                    "    PicoSerDe.Gen.ScalarReadEmit.TryParse(r.ValueSpan, out var __dv);"
-                );
-                s.Append(pad);
-                s.Append("    ");
-                s.Append(tgt);
-                s.Append('.');
-                s.Append(dp.Name);
-                s.AppendLine("[__dk] = __dv;");
-                break;
-            case "decimal":
-                s.AppendLine();
-                s.Append(pad);
-                s.AppendLine(
-                    "    "
-                        + PicoSerDe.Gen.ScalarReadEmit.DecimalParse(
-                            "r.ValueSpan",
-                            "System.Globalization.NumberStyles.Number",
-                            "System.Globalization.CultureInfo.InvariantCulture"
-                        )
-                        + ", out var __dv);"
-                );
-                s.Append(pad);
-                s.Append("    ");
-                s.Append(tgt);
-                s.Append('.');
-                s.Append(dp.Name);
-                s.AppendLine("[__dk] = __dv;");
-                break;
+            // `guid` and `decimal` had arms here and BOTH were broken, not missing:
+            //   * the guid one wrote the GENERATOR's own type name into the user's build
+            //     (`PicoSerDe.Gen.ScalarReadEmit.TryParse` — a method that does not exist):
+            //     CS0234, and an internal name leaked into user code;
+            //   * the decimal one concatenated `ScalarReadEmit.DecimalParse(...)` — which emits
+            //     `decimal.Parse(span, …)` — with `", out var __dv);"`, so the generated text
+            //     was `decimal.Parse(r.ValueSpan, …), out var __dv);`: CS1002/CS1003/CS1513.
+            // Deleted rather than repaired: no other dictionary-value switch beside this one
+            // (the inline-table reader, either GenDictInner half) has a `guid` or `decimal` arm,
+            // so a dictionary VALUE of that kind has no emitter here at all — PICOSERDE006
+            // reports it and DropMembersWithoutAnEmitter drops the member before this runs.
             case "dateonly":
                 s.AppendLine();
                 s.Append(pad);
@@ -2537,7 +2826,13 @@ public sealed class TomlSerializerGenerator : IIncrementalGenerator
                 s.AppendLine(".Deserialize(ref r);");
                 break;
             }
-            default:
+            // `string` and `any` are what the old catch-all did (a TOML value IS text, so an
+            // `object` value reads back as the string it was written as —
+            // AnyMemberCrossFormatTests); both say so by name now instead of riding it.
+            // Anything else here has no arm — PICOSERDE006 — and the drop predicate has removed
+            // the member before this switch is ever reached.
+            case "string":
+            case "any":
                 s.AppendLine();
                 s.Append(pad);
                 s.Append("    ");
@@ -2545,6 +2840,9 @@ public sealed class TomlSerializerGenerator : IIncrementalGenerator
                 s.Append('.');
                 s.Append(dp.Name);
                 s.AppendLine("[__dk] = Encoding.UTF8.GetString(r.ValueSpan);");
+                break;
+            default:
+                EmitUnsupportedKindThrow(s, pad + "    ", dp.ElementTypeKind, "dictionary value");
                 break;
         }
         s.Append(pad);
@@ -2704,11 +3002,17 @@ public sealed class TomlSerializerGenerator : IIncrementalGenerator
                 s.AppendLine(");");
                 break;
             }
-            default:
+            // `any` is what the old catch-all did for an `object` element — TOML carries no
+            // value type, so the element is written as its text. Anything else has no arm:
+            // PICOSERDE006, and the drop predicate removed the member before this switch.
+            case "any":
                 s.Append(indent);
                 s.Append("tw.WriteArrayValue(");
                 s.Append(itemVar);
                 s.AppendLine(".ToString());");
+                break;
+            default:
+                EmitUnsupportedKindThrow(s, indent, p.ElementTypeKind, "sequence element");
                 break;
         }
     }
@@ -3396,7 +3700,12 @@ public sealed class TomlSerializerGenerator : IIncrementalGenerator
                             s.AppendLine(".Deserialize(ref r);");
                             break;
                         }
-                        default:
+                        // `string` and `any` read the value's text, which is what a TOML value
+                        // IS (the paragraph above); every other kind that reached this
+                        // catch-all was CS0029 — `Dictionary<string,float>` here, because this
+                        // is the one dictionary-value switch whose arm list never had float32.
+                        case "string":
+                        case "any":
                             s.AppendLine();
                             s.Append(pad);
                             s.Append("    ");
@@ -3404,6 +3713,14 @@ public sealed class TomlSerializerGenerator : IIncrementalGenerator
                             s.Append('.');
                             s.Append(p.Name);
                             s.AppendLine("[__dk] = Encoding.UTF8.GetString(r.ValueSpan);");
+                            break;
+                        default:
+                            EmitUnsupportedKindThrow(
+                                s,
+                                pad + "    ",
+                                p.ElementTypeKind,
+                                "dictionary value"
+                            );
                             break;
                     }
                     s.Append(pad);
@@ -3552,10 +3869,17 @@ public sealed class TomlSerializerGenerator : IIncrementalGenerator
                 s.AppendLine(".Deserialize(ref r));");
                 break;
             }
-            default:
+            // `any` (List<object>): the element is text, which is what the old catch-all did
+            // for an `object` element and what TOML does carry. Everything else that reached
+            // that catch-all — decimal, guid, datetime, timespan, dateonly, timeonly, enum —
+            // was CS1503: `.Add(string)` on a List<T> that is not a list of strings.
+            case "any":
                 s.Append(pad);
                 s.Append(listVar);
                 s.AppendLine(".Add(Encoding.UTF8.GetString(r.ValueSpan));");
+                break;
+            default:
+                EmitUnsupportedKindThrow(s, pad, p.ElementTypeKind, "sequence element");
                 break;
         }
     }

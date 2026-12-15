@@ -381,21 +381,16 @@ public class GeneratedCodeSelfSufficiencyGuardTests
     /// Known, <b>pre-existing</b> defects that make ONE format's emission uncompilable for reasons
     /// that are not this guard's subject — recorded with the exact codes, not muted.
     /// <para>
-    /// <b>TOML, the list READ path.</b> For a <c>List&lt;decimal&gt;</c> or <c>List&lt;enum&gt;</c> member the
-    /// emitted deserializer adds a <c>string</c> to the typed list:
-    /// <c>__tmpList.Add(Encoding.UTF8.GetString(r.ValueSpan));</c> on a
-    /// <c>List&lt;decimal&gt;</c> ⇒ <c>CS1503: cannot convert from 'string' to 'decimal'</c>. Reproduced on
-    /// <c>b4376bf</c> with a throwaway consumer outside the repository, so it is not this branch's
-    /// doing and not a using problem: the argument's TYPE is wrong, and no <c>using</c> can fix a type.
-    /// It belongs to a reader fix of its own (this branch may not touch readers), so it is ledged
-    /// here — and <see cref="Generated_code_compiles_where_implicit_usings_are_disabled"/> fails if
-    /// it ever becomes a missing-using error, or if the row outlives the defect.
+    /// <b>Empty since the TOML row was paid off.</b> The ledger held one row —
+    /// <c>("toml", ["CS1503"])</c>, "for a <c>List&lt;decimal&gt;</c> or <c>List&lt;enum&gt;</c>
+    /// member the emitted deserializer adds a <c>string</c> to the typed list" — and
+    /// <c>fix/toml-missing-arms</c> closed it: that emitter position has no arm for those kinds,
+    /// so the member is now DROPPED with <c>PICOSERDE006</c> instead of emitting the broken
+    /// <c>__tmpList.Add(Encoding.UTF8.GetString(r.ValueSpan))</c>. The row was removed because
+    /// this very test demands it (a ledger that outlives its defect hides the next one).
     /// </para>
     /// </summary>
-    private static readonly (string Format, string[] Codes)[] KnownUncompilable =
-    [
-        ("toml", ["CS1503"]),
-    ];
+    private static readonly (string Format, string[] Codes)[] KnownUncompilable = [];
 
     /// <summary>
     /// The control for the compile half: the same compilation, plus the one line <c>1e1945f</c>

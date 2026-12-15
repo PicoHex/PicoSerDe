@@ -5,7 +5,12 @@
     <PublishAot>true</PublishAot>
     <TrimMode>full</TrimMode>
 <IsPackable>false</IsPackable>
-    <NoWarn>$(NoWarn);IL2026;IL3050</NoWarn>
+    <!-- PICOSERDE006 is silenced HERE for one model only: TomlGapDoc.Prices in
+         TomlMemberKindGapTests.cs is a deliberate gap (List<decimal>) that the tests
+         assert through the generator driver, and that descriptor is created with
+         Location.None, so a #pragma cannot silence it. The build stays at 0 warnings
+         and the diagnostic itself is pinned per cell in TomlMemberKindGapTests. -->
+    <NoWarn>$(NoWarn);IL2026;IL3050;PICOSERDE006</NoWarn>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <InterceptorsNamespaces>$(InterceptorsNamespaces);__PicoSerDe_$(AssemblyName.Replace('.','_').Replace('-','_').Replace(' ','_'))</InterceptorsNamespaces>
     <TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
