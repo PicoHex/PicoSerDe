@@ -7,6 +7,7 @@ B:PicoSerDe.Core.PicoDerivedTypeAttribute : System.Attribute
 B:PicoSerDe.Core.PicoIgnoreAttribute : System.Attribute
 B:PicoSerDe.Core.PicoPolymorphicAttribute : System.Attribute
 B:PicoSerDe.Core.PicoSerializableAttribute : System.Attribute
+B:PicoSerDe.Core.PicoSerializableStreamingAttribute : PicoSerDe.Core.PicoSerializableAttribute
 B:System.Runtime.CompilerServices.InterceptsLocationAttribute : System.Attribute
 F:PicoSerDe.Core.DesRegistry`2.Deserializer : PicoSerDe.Core.DeserializeDelegate`1<T> static
 F:PicoSerDe.Core.PicoIgnoreCondition.Always : PicoSerDe.Core.PicoIgnoreCondition = 0 const
@@ -79,6 +80,8 @@ M:PicoSerDe.Core.PicoIgnoreAttribute..ctor() : void
 M:PicoSerDe.Core.PicoPolymorphicAttribute..ctor() : void
 M:PicoSerDe.Core.PicoSerializableAttribute..ctor() : void
 M:PicoSerDe.Core.PicoSerializableAttribute..ctor(System.Type type) : void
+M:PicoSerDe.Core.PicoSerializableStreamingAttribute..ctor() : void
+M:PicoSerDe.Core.PicoSerializableStreamingAttribute..ctor(System.Type type) : void
 M:PicoSerDe.Core.ScalarCodec.ParseBigInteger(System.ReadOnlySpan`1<byte> utf8) : System.Numerics.BigInteger static
 M:PicoSerDe.Core.ScalarCodec.ParseChar(System.ReadOnlySpan`1<byte> utf8) : char static
 M:PicoSerDe.Core.ScalarCodec.ParseDateTimeOffset(System.ReadOnlySpan`1<byte> utf8) : System.DateTimeOffset static
@@ -171,6 +174,7 @@ T:class PicoSerDe.Core.PicoDerivedTypeAttribute
 T:class PicoSerDe.Core.PicoIgnoreAttribute
 T:class PicoSerDe.Core.PicoPolymorphicAttribute
 T:class PicoSerDe.Core.PicoSerializableAttribute
+T:class PicoSerDe.Core.PicoSerializableStreamingAttribute
 T:class PicoSerDe.Core.ScalarCodec
 T:class PicoSerDe.Core.SerOptions
 T:class PicoSerDe.Core.SerRegistry`2
