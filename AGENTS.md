@@ -110,6 +110,35 @@ the second invents a grammar. That is why `V = 1,2,3` is ✅ and `[Rows.0]` is �
    conforming token stream owes `ObjectStart`/`PropertyName`/value, yet we emit a bare `String("name: x")`
    (`YamlReader.cs:1069-1079`, pinned in `YamlSequenceTokenKindTests`) ⇒ our fusion, ⏸, not "contract-legal".
 
+## Capability rule (AOT) — emit what a type is USED for
+
+**A source generator may only emit the code a type actually needs.** The shape a type happens to have is not
+a reason to emit an emitter nobody calls: the streaming reader was 59% of the generated text (96 of 134 lines
+per type) and 43,537 B of a probe's 566,474 B of native MethodCode, for every type whose shape allowed it,
+while a downstream 189-type domain called `DeserializeFromStreamAsync` **zero** times. Emitted-but-dead code is
+paid for by every consumer (AOT size) and by nobody's benefit.
+
+- **The capability is recorded from the CALL SITE**, not from the type's shape — one list decides both
+  (`GenInfrastructure.CapabilityOf`, which `IsCandidate` also reads, so the two cannot drift).
+- **`[PicoSerializable]` (the base attribute) means ALL capabilities** — that is what it has always meant and a
+  consumer who wrote it cannot lose a serializer to a version bump. A **subclass narrows** to the one it exists
+  for (`[PicoSerializableStreaming]`). A named argument was rejected: a bool needs a default of `false`, which
+  would turn "all" into "carefully chosen" the moment the property exists.
+- **Two sources that disagree take the UNION and are REPORTED** (`PICOSERDE009`) — a type with no streaming
+  reader throws *No streaming deserializer registered* at run time, which is the failure the union prevents; the
+  report keeps a stale declaration from being found in production.
+- **The capability cannot ride on the usage-driven `TypeInfo`**: that pipeline returns null for a type it cannot
+  build, and an abstract polymorphic base is one (`DeserializeFromStreamAsync<PolyNode>` is a real call site
+  that lost its claim that way). It has its own provider, keyed by fully-qualified name; streaming propagates
+  DOWN a hierarchy because a streamed base streams its derived types through the poly reader.
+- **JSON is the exception, and the numbers say why**: its `Deserialize` for a class type IS the streaming chain
+  (a thin wrapper), so cropping streaming routes the type to the non-streaming emitter the ctor/value path
+  already uses — the code moves rather than disappears (−1,941 B over 20 DTOs). The other four formats emit a
+  genuinely separate streaming reader (yaml −1,244, ini −1,209, msgpack −1,657 B, streaming → 0).
+- **When a test reads an emitter that is now capability-gated, the test's source must ask for it**
+  (`DeserializeFromStreamAsync<T>`), or the assertion fails with *Sequence contains no matching element* —
+  not with a wrong shape. Seven tests were red for exactly that reason; each one was the old shape rule.
+
 ## Working rules
 
 - **A test must not encode the environment it happens to run in.** This machine is UTC+8 (`China Standard
