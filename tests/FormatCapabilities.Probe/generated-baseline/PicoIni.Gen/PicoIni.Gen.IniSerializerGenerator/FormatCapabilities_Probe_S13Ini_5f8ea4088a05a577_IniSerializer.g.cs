@@ -22,30 +22,9 @@ reader.ReadValue(); // fast path: consume pending value
 }
 return obj;
 } }
-file static class S13IniIniStreaming {
-internal static ReadStatus DeserializeStreaming(ref IniReader reader, S13Ini? partial, out
-S13Ini? result) {
-var obj = partial ?? new S13Ini();
-result = obj;
-while (true) {
-reader.Mark();
-if (!reader.Read()) break;
-if (reader.TokenType == TokenType.PropertyName) {
-var __k = reader.GetStringRaw();
-reader.ReadValue(); // fast path: consume pending value
-}
-}
-if (reader.NeedsMoreData) {
-reader.RewindToMark();
-return ReadStatus.NeedMoreData;
-}
-result = obj;
-return ReadStatus.Success;
-}
-}
 file static class S13Ini__Reg {
 [ModuleInitializer]
 internal static void Register() {
 IniSerializer.Register<S13Ini>(new S13IniIniSerializer(), new S13IniIniDeserializer());
-IniSerializer.RegisterStreaming<S13Ini>(S13IniIniStreaming.DeserializeStreaming);
+// Streaming deserializer skipped for constructor types
 } }

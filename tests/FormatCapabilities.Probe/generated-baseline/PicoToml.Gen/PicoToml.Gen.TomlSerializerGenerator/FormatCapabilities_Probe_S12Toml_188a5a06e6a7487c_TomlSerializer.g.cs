@@ -43,36 +43,6 @@ if (!r.Read()) break;
 }
 return o;
 } }
-file static class S12Toml_TomlStreaming {
-internal static ReadStatus DeserializeStreaming(ref TomlReader r, S12Toml? partial, out
-S12Toml? result) {
-var o = partial ?? new S12Toml();
-result = o;
-if (!r.IsResumed) {
-r.Mark(); if (!r.Read()) { if (r.NeedsMoreData) { r.RewindToMark(); return ReadStatus.NeedMoreData; } return ReadStatus.Success; }
-}
-while (true) {
-if (r.TokenType == TokenType.PropertyName) {
-var k = r.KeySpan;
-if (TextHelpers.Eq(k, "V"u8)) {
-var __tmpList = new System.Collections.Generic.List<string?>(16);
-if (r.Read() && r.TokenType == TokenType.ArrayStart)
-{
-while (r.Read() && r.TokenType != TokenType.ArrayEnd)
-{
-__tmpList.Add(Encoding.UTF8.GetString(r.ValueSpan));
-}
-}
-o.V = __tmpList;
-}
-if (r.NeedsMoreData) { r.RewindToMark(); return ReadStatus.NeedMoreData; }
-r.Mark(); if (!r.Read()) { if (r.NeedsMoreData) { r.RewindToMark(); result = o; return ReadStatus.NeedMoreData; } result = o; return ReadStatus.Success; }
-continue;
-}
-r.Mark(); if (!r.Read()) { if (r.NeedsMoreData) { r.RewindToMark(); result = o; return ReadStatus.NeedMoreData; } result = o; return ReadStatus.Success; }
-}
-}
-}
 file static class S12Toml_Reg { [ModuleInitializer] internal static void R() { TomlSerializer.Register<S12Toml>(new S12Toml_TomlSer(), new S12Toml_TomlDes());
-TomlSerializer.RegisterStreaming<S12Toml>(S12Toml_TomlStreaming.DeserializeStreaming);
+// Streaming skipped for this type (ctor / arrays of tables / no streaming usage)
 } }

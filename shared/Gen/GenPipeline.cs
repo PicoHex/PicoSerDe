@@ -81,12 +81,85 @@ internal static class GenPipeline
         context
             .SyntaxProvider.CreateSyntaxProvider(
                 predicate: static (node, _) => GenInfrastructure.IsCandidate(node),
-                transform: (ctx, _) => syntaxTransform(ctx)
+                transform: (ctx, _) =>
+                    syntaxTransform(ctx) is { } ti
+                        ? ti with
+                        {
+                            // The call site is the only place that knows WHICH capability was asked
+                            // for: `Deserialize<T>` and `DeserializeFromStreamAsync<T>` name the same T.
+                            // Stamped here, once, rather than in five format Transforms that would
+                            // each have to remember.
+                            Capabilities =
+                                ti.Capabilities
+                                | GenInfrastructure.CapabilityOf(
+                                    GenInfrastructure.MethodNameOf(ctx.Node)
+                                ),
+                        }
+                        : (TypeInfo?)null
             )
             .Where(static t => t is not null)
             .Select(static (t, _) => t!.Value);
 
-    /// <summary>Pipeline B — types discovered through <c>[PicoSerializable]</c>.</summary>
+    /// <summary>
+    /// Pipeline 0 - the CAPABILITY record, independent of the type-shape record.
+    /// <para>
+    /// It cannot ride on <see cref="UsageDriven"/>: that pipeline returns null for a type it cannot build
+    /// (an abstract polymorphic base has no public parameterless constructor), so a call site naming one
+    /// would stamp a capability on a record that is then discarded. Measured:
+    /// <c>DeserializeFromStreamAsync&lt;PolyNode&gt;</c> has a call site, <c>PolyNode</c> is abstract, and the
+    /// streaming reader it needs was not generated.
+    /// </para>
+    /// <para>
+    /// So it resolves the named type itself and yields (FullyQualifiedName, capability) - nothing about the
+    /// shape, so no filter can drop it. It runs over the same candidate predicate, so one list of method
+    /// names still decides both.
+    /// </para>
+    /// </summary>
+    internal static IncrementalValuesProvider<TypeCapabilityRecord> CapabilityDriven(
+        IncrementalGeneratorInitializationContext context
+    ) =>
+        context
+            .SyntaxProvider.CreateSyntaxProvider(
+                predicate: static (node, _) => GenInfrastructure.IsCandidate(node),
+                transform: static (ctx, _) =>
+                {
+                    var cap = GenInfrastructure.CapabilityOf(GenInfrastructure.MethodNameOf(ctx.Node));
+                    if (cap == TypeCapability.None)
+                        return (TypeCapabilityRecord?)null;
+                    if (ctx.SemanticModel.GetSymbolInfo(ctx.Node).Symbol is not IMethodSymbol m)
+                        return (TypeCapabilityRecord?)null;
+                    if (m.TypeArguments.Length != 1)
+                        return (TypeCapabilityRecord?)null;
+                    return new TypeCapabilityRecord(
+                        m.TypeArguments[0]
+                            .WithNullableAnnotation(NullableAnnotation.None)
+                            .ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
+                        cap
+                    );
+                }
+            )
+            .Where(static t => t is not null)
+            .Select(static (t, _) => t!.Value);
+
+    /// <summary>
+    /// Pipeline B2 - types discovered through a CAPABILITY SUBCLASS of <c>[PicoSerializable]</c>,
+    /// <c>[PicoSerializableStreaming]</c>. <c>ForAttributeWithMetadataName</c> matches the metadata name
+    /// exactly, so the <c>[PicoSerializable]</c> pipeline never sees it: a subclass needs its own, or the
+    /// attribute would be accepted by the compiler and silently do nothing.
+    /// </summary>
+    internal static IncrementalValuesProvider<TypeInfo> CapabilityAttributeDriven(
+        IncrementalGeneratorInitializationContext context,
+        FormatConfig config,
+        AttributeHelpers attrs
+    ) =>
+        ExpandFromAttribute(
+            context,
+            "PicoSerDe.Core.PicoSerializableStreamingAttribute",
+            config,
+            attrs
+        );
+
+    /// <summary>Pipeline B — types discovered through <c>[PicoSerializable]</c>.</summary>    /// <summary>Pipeline B — types discovered through <c>[PicoSerializable]</c>.</summary>
     internal static IncrementalValuesProvider<TypeInfo> AttributeDriven(
         IncrementalGeneratorInitializationContext context,
         FormatConfig config,
@@ -208,6 +281,7 @@ internal static class GenPipeline
     internal static IncrementalValueProvider<ImmutableArray<TypeInfo>> Merge(
         IncrementalValuesProvider<TypeInfo> usageDriven,
         IncrementalValuesProvider<TypeInfo> attributeDriven,
+        IncrementalValuesProvider<TypeInfo> capabilityAttributeDriven,
         IncrementalValuesProvider<TypeInfo> formatAttributeDriven,
         IncrementalValuesProvider<TypeInfo> shorthandAttributeDriven,
         IncrementalValuesProvider<TypeInfo> polymorphicDriven
@@ -215,6 +289,8 @@ internal static class GenPipeline
         usageDriven
             .Collect()
             .Combine(attributeDriven.Collect())
+            .Select(static (pair, _) => pair.Left.AddRange(pair.Right))
+            .Combine(capabilityAttributeDriven.Collect())
             .Select(static (pair, _) => pair.Left.AddRange(pair.Right))
             .Combine(formatAttributeDriven.Collect())
             .Select(static (pair, _) => pair.Left.AddRange(pair.Right))
@@ -260,20 +336,36 @@ internal static class GenPipeline
     internal static void RegisterAssemblyScopedTypesOutput(
         IncrementalGeneratorInitializationContext context,
         IncrementalValueProvider<ImmutableArray<TypeInfo>> types,
+        IncrementalValueProvider<ImmutableArray<TypeCapabilityRecord>> capabilities,
         IncrementalValueProvider<string> assemblyName,
         string formatTag,
-        Action<SourceProductionContext, ImmutableArray<TypeInfo>> emitAll
+        Action<SourceProductionContext, ImmutableArray<TypeInfo>, Dictionary<string, TypeCapability>> emitAll
     ) =>
         context.RegisterSourceOutput(
-            types.Combine(assemblyName),
-            (spc, pair) =>
+            types.Combine(capabilities).Combine(assemblyName),
+            (spc, triple) =>
             {
-                GenInfrastructure.AssemblyPrefix = $"__PicoSerDe_{pair.Right}";
+                GenInfrastructure.AssemblyPrefix = $"__PicoSerDe_{triple.Right}";
+                // The union per type name, over every discovery record (shape pipelines AND the capability
+                // pipeline). One record per type may survive the shape merge; the capabilities are the union
+                // of all of them, so a flag a discarded record carried is not lost.
+                var union = GenInfrastructure.UnionCapabilities(triple.Left.Left, triple.Left.Right);
+                // A streamed polymorphic base streams its derived types too, and those have no call site
+                // of their own - see PropagateStreamingToDerivedTypes.
+                GenInfrastructure.PropagateStreamingToDerivedTypes(triple.Left.Left, union);
+                // The owner's ruling for a disagreement: union (already applied) AND a compile-time
+                // report, so a stale declaration is visible instead of being found in production.
+                GenInfrastructure.ReportCapabilityConflicts(spc, triple.Left.Left, union);
                 // Same drop as RegisterTypesOutput, for the same reason: an unconstructible type
                 // must be reported (PICOSERDE007) and must never reach an emitter.
                 emitAll(
                     spc,
-                    GenInfrastructure.ReportAndDropUnconstructibleTypes(spc, pair.Left, formatTag)
+                    GenInfrastructure.ReportAndDropUnconstructibleTypes(
+                        spc,
+                        triple.Left.Left,
+                        formatTag
+                    ),
+                    union
                 );
             }
         );
@@ -291,7 +383,11 @@ internal static class GenPipeline
         context
             .SyntaxProvider.ForAttributeWithMetadataName(
                 metadataName,
-                predicate: static (node, _) => node is TypeDeclarationSyntax,
+                // CompilationUnitSyntax too: [assembly: GenerateSerializer(typeof(T))] is a declared
+                // usage (the attribute carries AttributeTargets.Assembly) that this predicate made
+                // unreachable - ForAttributeWithMetadataName never called the transform for it.
+                predicate: static (node, _) =>
+                    node is TypeDeclarationSyntax or CompilationUnitSyntax,
                 transform: (ctx, _) => GenInfrastructure.ExpandAttributes(ctx, config, attrs)
             )
             .SelectMany(static (types, _) => types);

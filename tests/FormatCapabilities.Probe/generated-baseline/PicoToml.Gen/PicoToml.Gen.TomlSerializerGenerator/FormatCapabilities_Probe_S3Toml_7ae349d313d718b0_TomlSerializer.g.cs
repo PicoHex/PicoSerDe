@@ -56,45 +56,6 @@ if (!r.Read()) break;
 }
 return o;
 } }
-file static class S3Toml_TomlStreaming {
-internal static ReadStatus DeserializeStreaming(ref TomlReader r, S3Toml? partial, out
-S3Toml? result) {
-var o = partial ?? new S3Toml();
-result = o;
-if (!r.IsResumed) {
-r.Mark(); if (!r.Read()) { if (r.NeedsMoreData) { r.RewindToMark(); return ReadStatus.NeedMoreData; } return ReadStatus.Success; }
-}
-while (true) {
-if (r.TokenType == TokenType.PropertyName) {
-var k = r.KeySpan;
-if (TextHelpers.Eq(k, "V"u8)) {
-var __tmpList = new System.Collections.Generic.List<global::System.Collections.Generic.List<int>>(16);
-if (r.Read() && r.TokenType == TokenType.ArrayStart)
-{
-while (r.Read() && r.TokenType != TokenType.ArrayEnd)
-{
-if (r.TokenType == TokenType.ArrayStart)
-{
-var __tmpList1 = new System.Collections.Generic.List<int>(16);
-while (r.Read() && r.TokenType != TokenType.ArrayEnd)
-{
-r.TryGetInt32(out var __ev);
-__tmpList1.Add(__ev);
-}
-__tmpList.Add(__tmpList1);
-}
-}
-}
-o.V = __tmpList;
-}
-if (r.NeedsMoreData) { r.RewindToMark(); return ReadStatus.NeedMoreData; }
-r.Mark(); if (!r.Read()) { if (r.NeedsMoreData) { r.RewindToMark(); result = o; return ReadStatus.NeedMoreData; } result = o; return ReadStatus.Success; }
-continue;
-}
-r.Mark(); if (!r.Read()) { if (r.NeedsMoreData) { r.RewindToMark(); result = o; return ReadStatus.NeedMoreData; } result = o; return ReadStatus.Success; }
-}
-}
-}
 file static class S3Toml_Reg { [ModuleInitializer] internal static void R() { TomlSerializer.Register<S3Toml>(new S3Toml_TomlSer(), new S3Toml_TomlDes());
-TomlSerializer.RegisterStreaming<S3Toml>(S3Toml_TomlStreaming.DeserializeStreaming);
+// Streaming skipped for this type (ctor / arrays of tables / no streaming usage)
 } }

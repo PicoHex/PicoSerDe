@@ -60,61 +60,10 @@ __pos++;
 if (reader.Depth != 0) throw new System.FormatException("Truncated container: unexpected end of input");
 return obj;
 } }
-file static class S7MsgpackMsgPackStreaming {
-internal static ReadStatus DeserializeStreaming(ref MsgPackReader reader, out S7Msgpack? result) {
-result = default;
-var obj = new S7Msgpack();
-if (!reader.Read()) return reader.NeedsMoreData ? ReadStatus.NeedMoreData : ReadStatus.EndOfInput;
-bool __isMap = reader.TokenType == TokenType.ObjectStart; int __pos = 0;
-while (true) {
-if (!reader.Read()) return reader.NeedsMoreData ? ReadStatus.NeedMoreData : ReadStatus.EndOfInput;
-if (reader.TokenType == TokenType.ObjectEnd || reader.TokenType == TokenType.ArrayEnd) break;
-int __k;
-if (__isMap) {
-if (reader.TokenType != TokenType.Int32 && reader.TokenType != TokenType.Int64 && reader.TokenType != TokenType.UInt8 && reader.TokenType != TokenType.UInt16 && reader.TokenType != TokenType.UInt32 && reader.TokenType != TokenType.UInt64)
-throw new System.FormatException($"Map keys must be integers at offset {reader.BytesConsumed}");
-if (!reader.TryGetInt32(out __k)) throw new System.FormatException($"Map key out of range at offset {reader.BytesConsumed}");
-if (!reader.Read()) return reader.NeedsMoreData ? ReadStatus.NeedMoreData : ReadStatus.EndOfInput;
-} else {
-__k = __pos;
-}
-switch (__k) {
-case 0:
-var __ext4 = new List<int>(16);
-if (reader.TokenType == TokenType.ArrayStart) {
-if (reader.TryGetCollectionCount(out var __cn5)) {
-if (!__PicoMsgPackBulk.TryReadInt32List(ref reader, __ext4, __cn5)) {
-for (var __ci5 = 0; __ci5 < __cn5; __ci5++) {
-if (!reader.Read()) break;
-if (!reader.TryGetInt32(out var __ev6))
-throw new System.FormatException($"Expected an integer element at offset {reader.BytesConsumed}");
-__ext4.Add(__ev6);
-}
-}
-reader.Read();
-} else {
-while (reader.Read() && reader.TokenType != TokenType.ArrayEnd) {
-if (!reader.TryGetInt32(out var __ev7))
-throw new System.FormatException($"Expected an integer element at offset {reader.BytesConsumed}");
-__ext4.Add(__ev7);
-}
-}
-}
-obj.V = new System.Collections.Generic.HashSet<int>(__ext4);
-break;
-default: if (__isMap) reader.TrySkip(); break; }
-__pos++;
-}
-if (reader.NeedsMoreData) return ReadStatus.NeedMoreData;
-if (reader.Depth != 0) throw new System.FormatException("Truncated container: unexpected end of input");
-result = obj;
-return ReadStatus.Success;
-}
-}
 file static class S7Msgpack__Reg {
 [ModuleInitializer] internal static void Register() {
 MsgPackSerializer.Register<S7Msgpack>(S7MsgpackMsgPackSerializer.Serialize, S7MsgpackMsgPackDeserializer.Deserialize);
-MsgPackSerializer.RegisterStreaming<S7Msgpack>(S7MsgpackMsgPackStreaming.DeserializeStreaming);
+// Streaming skipped for constructor type
 } }
 file static class __PicoMsgPackBulk {
 internal static bool TryReadInt32List(ref MsgPackReader reader, List<int> list, int count) {

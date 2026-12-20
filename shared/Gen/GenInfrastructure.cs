@@ -11,6 +11,49 @@ public readonly record struct FormatConfig(
     string ConstructorAttributeName // e.g. "JsonConstructorAttribute"
 );
 
+
+/// <summary>
+/// What a type was discovered FOR. A source generator may only emit the code a type actually
+/// needs: streaming is the case this exists for (a streaming reader is a whole extra emitter per
+/// type, and it is the majority of the generated text - 96 of 134 lines per type, 43,537 B of a
+/// probe's 566,474 B of native MethodCode), but the type-shape predicate that used to decide it
+/// ("has properties, is a class") never asked whether any call site used it.
+/// <para>
+/// The flag is set by the USAGE pipeline, from the method name that named the type
+/// (<see cref="IsCandidate"/> knows the seven names already) - the only place that can tell
+/// <c>Deserialize&lt;T&gt;</c> from <c>DeserializeFromStreamAsync&lt;T&gt;</c>. The attribute
+/// pipelines carry no call site, so they start at <see cref="None"/>: a type reached only through
+/// <c>[PicoSerializable]</c> has not been streaming-read by anything we can see.
+/// </para>
+/// <para>
+/// A flag is NOT a promise: <c>None</c> means "no call site we could see", and the union in
+/// <c>Merge</c> means the same type seen twice keeps every capability either sighting brought.
+/// </para>
+/// </summary>
+[Flags]
+internal enum TypeCapability
+{
+    None = 0,
+    Serialize = 1,
+    Deserialize = 2,
+    /// <summary><c>DeserializeFromStreamAsync&lt;T&gt;</c> - the streaming reader is registered
+    /// through a static generic cache (<c>StreamingCache&lt;T&gt;.Func</c>), NOT through
+    /// <c>DesRegistry</c>, so a type without this flag has no streaming delegate and
+    /// <c>DeserializeFromStreamAsync&lt;T&gt;</c> would throw.</summary>
+    Streaming = 4,
+    /// <summary>Everything the format can emit for a type. What <c>[PicoSerializable]</c> means - the
+    /// base attribute has always meant "generate all of it" and a consumer cannot lose a serializer
+    /// to a version bump.</summary>
+    All = Serialize | Deserialize | Streaming,
+}
+
+/// <summary>
+/// One call site's capability claim: this fully-qualified type was named by a method that needs
+/// <paramref name="Capability"/>. Its own provider exists so the claim survives even when the type cannot
+/// be built and the usage pipeline drops the shape record (an abstract polymorphic base).
+/// </summary>
+internal readonly record struct TypeCapabilityRecord(string TypeName, TypeCapability Capability);
+
 /// <summary>Shared type descriptor used by all 5 format SGs.</summary>
 internal readonly record struct TypeInfo(
     string FullyQualifiedName,
@@ -54,7 +97,22 @@ internal readonly record struct TypeInfo(
     // (GenInfrastructure.ReportAndDropUnconstructibleTypes), exactly like the call-site
     // pipelines drop it by returning null. Carried on the value, not reported in the transform:
     // the transform must stay pure (D-6).
-    string? UnconstructibleReason = null
+    string? UnconstructibleReason = null,
+    /// <summary>Which capabilities a call site asked of this type - see <see cref="TypeCapability"/>.
+    /// The usage pipeline fills it from the method name; attribute pipelines leave it at
+    /// <see cref="TypeCapability.None"/>. Must stay in <see cref="Equals"/> and
+    /// <see cref="GetHashCode"/> or the incremental cache will not re-run when the same type is
+    /// discovered through a second call site bearing a different capability.</summary>
+    TypeCapability Capabilities = TypeCapability.None,
+    /// <summary>The capability set an ATTRIBUTE declared, or null when no attribute named this type.
+    /// <para>
+    /// Separate from <see cref="Capabilities"/> because that one is the USAGE record (the union of
+    /// everything a call site asked for). The conflict report has to compare the two - an attribute that
+    /// declares one set while a call site needs another - and comparing a usage record with a usage union
+    /// says nothing (measured: it fired 654 times, all on attribute-free benchmark types whose only
+    /// "declaration" was a <c>Serialize</c> call site and whose union also carried <c>Deserialize</c>).
+    /// </para></summary>
+    TypeCapability? DeclaredCapabilities = null
 )
 {
     public bool Equals(TypeInfo other) =>
@@ -73,7 +131,9 @@ internal readonly record struct TypeInfo(
         && SkippedRecursiveMembers.SequenceEqual(other.SkippedRecursiveMembers)
         && SkippedUnsupportedMembers.SequenceEqual(other.SkippedUnsupportedMembers)
         && UnsupportedTypeMembers.SequenceEqual(other.UnsupportedTypeMembers)
-        && UnconstructibleReason == other.UnconstructibleReason;
+        && UnconstructibleReason == other.UnconstructibleReason
+        && Capabilities == other.Capabilities
+        && DeclaredCapabilities == other.DeclaredCapabilities;
 
     public override int GetHashCode()
     {
@@ -88,6 +148,8 @@ internal readonly record struct TypeInfo(
         hash = (hash * 397) ^ IsAbstract.GetHashCode();
         hash = (hash * 397) ^ (DiscriminatorPropertyName?.GetHashCode() ?? 0);
         hash = (hash * 397) ^ (UnconstructibleReason?.GetHashCode() ?? 0);
+        hash = (hash * 397) ^ (int)Capabilities;
+        hash = (hash * 397) ^ (DeclaredCapabilities?.GetHashCode() ?? 0);
         foreach (var dt in DerivedTypes)
             hash = (hash * 397) ^ dt.GetHashCode();
         foreach (var m in SkippedRecursiveMembers)
@@ -1240,6 +1302,51 @@ internal static class GenInfrastructure
     );
 
     /// <summary>
+    /// <b>A capability conflict: the attribute declared one set, a call site needs another.</b>
+    /// <para>
+    /// The owner's ruling for two sources that disagree: take the UNION (so nothing that is needed is
+    /// ever missing - a type with no streaming reader throws <c>No streaming deserializer registered</c> at
+    /// run time, which is the failure this whole change must not create), and REPORT the disagreement at
+    /// compile time so it is visible instead of being discovered in production.
+    /// </para>
+    /// <para>
+    /// Warning rather than Error: the union already made the build correct, and an error would turn a
+    /// working type - one whose attribute was written before the call site existed - into a failed build
+    /// over a redundancy.
+    /// </para>
+    /// </summary>
+    private static readonly DiagnosticDescriptor CapabilityConflictWarning = new(
+        id: "PICOSERDE009",
+        title: "A call site needs a capability the attribute did not declare",
+        messageFormat:
+            "Type '{0}' is declared with '{1}' (capabilities: {2}) but a call site here needs {3}."
+            + " The union is used, so the generator emits it; make the declaration match the usage.",
+        category: "PicoSerDe",
+        defaultSeverity: DiagnosticSeverity.Warning,
+        isEnabledByDefault: true
+    );
+
+    /// <summary>Reports <see cref="CapabilityConflictWarning"/>: an attribute declared a capability set,
+    /// a call site asked for a capability outside it (union still wins - see the descriptor).</summary>
+    public static void ReportCapabilityConflict(
+        SourceProductionContext spc,
+        string typeName,
+        string declaration,
+        string declaredCapabilities,
+        string neededCapability
+    ) =>
+        spc.ReportDiagnostic(
+            Diagnostic.Create(
+                CapabilityConflictWarning,
+                null,
+                typeName,
+                declaration,
+                declaredCapabilities,
+                neededCapability
+            )
+        );
+
+    /// <summary>
     /// Reports <see cref="UnwritableIniKeyWarning"/>: one member whose INI key carries a reserved
     /// character (<c>=</c>, <c>[</c>, <c>]</c>, CR, LF). Called once per member from the INI
     /// generator's <c>GenerateAll</c> pre-scan, which then <b>drops the member</b> — a serializer
@@ -1286,10 +1393,18 @@ internal static class GenInfrastructure
         );
     }
 
-    public static bool IsCandidate(SyntaxNode node)
+    public static bool IsCandidate(SyntaxNode node) =>
+        CapabilityOf(MethodNameOf(node)) != TypeCapability.None;
+
+    /// <summary>
+    /// The invoked method's simple name, or null when <paramref name="node"/> is not an invocation we can
+    /// name. The one reader of "which method is this call" - <see cref="IsCandidate"/> and the capability
+    /// stamp in the usage pipeline both ask it, so they cannot disagree.
+    /// </summary>
+    public static string? MethodNameOf(SyntaxNode node)
     {
         if (node is not InvocationExpressionSyntax { Expression: var expr })
-            return false;
+            return null;
 
         var name = expr switch
         {
@@ -1298,22 +1413,205 @@ internal static class GenInfrastructure
             _ => null,
         };
 
-        var methodName = name switch
+        return name switch
         {
             GenericNameSyntax gn => gn.Identifier.Text,
             SimpleNameSyntax sn => sn.Identifier.Text,
             _ => null,
         };
-
-        return methodName
-            is "Serialize"
-                or "SerializeToUtf8Bytes"
-                or "Deserialize"
-                or "SerializeLines"
-                or "DeserializeLines"
-                or "DeserializeFromStreamAsync"
-                or "DeserializeAsyncEnumerable";
     }
+
+    /// <summary>
+    /// The ONE list of serializer method names, and what each one asks a type for. <see cref="IsCandidate"/>
+    /// and the capability stamped on a <see cref="TypeInfo"/> both read this - two lists would drift and the
+    /// drift would be silent (a new API in one list is either a type nothing generates for, or a capability
+    /// nobody records).
+    /// <para>
+    /// <c>DeserializeAsyncEnumerable</c> is <see cref="TypeCapability.Deserialize"/>, NOT streaming: it reads
+    /// through <c>DesRegistry</c> like any other deserializer, so it needs no streaming delegate.
+    /// </para>
+    /// </summary>
+    /// <summary>
+    /// The capability union per fully-qualified type name, over every discovery record that named it.
+    /// <para>
+    /// The generator's own <c>typeMap</c> keeps ONE <see cref="TypeInfo"/> per type - "first poly wins", or
+    /// "the one with more properties". That is right for the SHAPE and wrong for the capabilities: the same
+    /// type discovered by <c>[PicoSerializable]</c> (no call site, <see cref="TypeCapability.None"/>) and
+    /// then by a <c>DeserializeFromStreamAsync&lt;T&gt;</c> call site must keep the Streaming flag, whichever
+    /// record the shape merge happened to keep. Taking the union here is the difference between "nobody asked"
+    /// and "we did not look".
+    /// </para>
+    /// </summary>
+    public static Dictionary<string, TypeCapability> UnionCapabilities(
+        ImmutableArray<TypeInfo> types,
+        ImmutableArray<TypeCapabilityRecord> capabilities
+    )
+    {
+        var union = new Dictionary<string, TypeCapability>(StringComparer.Ordinal);
+
+        void Add(string? name, TypeCapability cap)
+        {
+            if (string.IsNullOrEmpty(name) || cap == TypeCapability.None)
+                return;
+            union[name!] = union.TryGetValue(name!, out var have) ? have | cap : cap;
+        }
+
+        // The capability pipeline is the authoritative record: it is what survives when the shape
+        // record does not (an abstract polymorphic base the usage pipeline cannot build).
+        foreach (var c in capabilities)
+            Add(c.TypeName, c.Capability);
+
+        // The TypeInfo records carry their own flags too (the attribute pipelines stamp "all" there,
+        // so a [PicoSerializable] type keeps the behaviour it always had).
+        foreach (var t in types)
+            if (!string.IsNullOrEmpty(t.FullyQualifiedName))
+                Add(t.FullyQualifiedName, t.Capabilities);
+
+        return union;
+    }
+
+    /// <summary>True when this type has a streaming reader to register.
+    /// <para>
+    /// <b>Streaming is a USAGE, not a shape.</b> It used to be the shape predicate
+    /// (<c>Properties.Length &gt; 0 &amp;&amp; !IsValueType</c>, or an array element, or a polymorphic base), which
+    /// is why every generated DTO carried a streaming reader - 96 of 134 generated lines per type, 43,537 B
+    /// of a probe's 566,474 B of native MethodCode - whether or not anything ever streamed it.
+    /// </para>
+    /// <para>
+    /// A type with no <see cref="TypeCapability.Streaming"/> record has NO streaming reader. That is a
+    /// deliberate behavioural change: <c>DeserializeFromStreamAsync&lt;T&gt;</c> for such a type now throws
+    /// "No streaming deserializer registered" where it used to work. The flag is set from a call site in the
+    /// SAME compilation, so a consumer who streams a type has the call site and keeps the reader.
+    /// </para>
+    /// </summary>
+    public static bool HasStreamingReader(TypeInfo type, Dictionary<string, TypeCapability>? union)
+    {
+        if (type.Capabilities.HasFlag(TypeCapability.Streaming))
+            return true;
+        return type.FullyQualifiedName is { } fqn
+            && union is not null
+            && union.TryGetValue(fqn, out var caps)
+            && caps.HasFlag(TypeCapability.Streaming);
+    }
+
+    /// <summary>
+    /// Reports every type whose ATTRIBUTE declaration and CALL SITES disagree about capabilities.
+    /// <para>
+    /// The union already won (<see cref="UnionCapabilities"/>), so the build is correct; this makes the
+    /// disagreement visible. Without it a <c>[PicoSerializableStreaming]</c> type that some call site also
+    /// <c>Deserialize</c>s silently gets both emitters and nobody learns the declaration is stale.
+    /// </para>
+    /// </summary>
+    public static void ReportCapabilityConflicts(
+        SourceProductionContext spc,
+        ImmutableArray<TypeInfo> types,
+        Dictionary<string, TypeCapability> union
+    )
+    {
+        var reported = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var t in types)
+        {
+            if (t.FullyQualifiedName is not { } fqn || t.DeclaredCapabilities is not { } declared)
+                continue;
+            if (!union.TryGetValue(fqn, out var have))
+                continue;
+            var extra = have & ~declared;
+            if (extra == TypeCapability.None)
+                continue;
+            if (!reported.Add(fqn))
+                continue;
+            ReportCapabilityConflict(
+                spc,
+                fqn,
+                "attribute",
+                declared.ToString(),
+                extra.ToString()
+            );
+        }
+    }
+
+    /// <summary>
+    /// What an <c>[PicoSerializable]</c>-family attribute asks for. The BASE class is "all of them" - that is
+    /// what it has always meant and a consumer who wrote <c>[PicoSerializable]</c> cannot lose a serializer
+    /// to a version bump - and a SUBCLASS names the one capability it exists for. An attribute class we do
+    /// not recognise is treated as the base (all), because guessing narrower would silently drop emitters.
+    /// </summary>
+    /// <summary>
+    /// Streaming inherits DOWN a polymorphic hierarchy: a call site that streams the BASE gets a poly
+    /// reader whose cases are the derived types, so the derived ones are streamed too - just not by a call
+    /// site that names them.
+    /// <para>
+    /// Without this a derived type loses its own streaming delegate the moment capabilities come from call
+    /// sites, and <c>HasStreamingDelegate&lt;MessageEntry&gt;</c> - true for as long as the emitter existed -
+    /// goes false while <c>DeserializeFromStreamAsync&lt;SessionEntry&gt;</c> still reads one.
+    /// </para>
+    /// </summary>
+    public static void PropagateStreamingToDerivedTypes(
+        ImmutableArray<TypeInfo> types,
+        Dictionary<string, TypeCapability> union
+    )
+    {
+        foreach (var t in types)
+        {
+            if (t.FullyQualifiedName is null || t.DerivedTypes.IsDefaultOrEmpty)
+                continue;
+            if (!union.TryGetValue(t.FullyQualifiedName, out var caps))
+                continue;
+            if (!caps.HasFlag(TypeCapability.Streaming))
+                continue;
+            foreach (var dt in t.DerivedTypes)
+                union[dt.FullyQualifiedName] =
+                    union.TryGetValue(dt.FullyQualifiedName, out var have)
+                        ? have | TypeCapability.Streaming
+                        : TypeCapability.Streaming;
+        }
+    }
+
+    /// <summary>
+    /// The SHAPE half of "does this type get a streaming reader" - the predicate that used to be the whole
+    /// answer. Kept separate so the emission site and the registration site ask one question between them
+    /// instead of two that can drift (a class emitted without its registration is a CS0103 in the consumer's
+    /// build; a registration without the class, the same).
+    /// </summary>
+    public static bool StreamingShapeAllows(TypeInfo type) =>
+        (type.Properties.Length > 0 && !type.IsValueType)
+        || type.ArrayElementKind is not null
+        || !type.DerivedTypes.IsDefaultOrEmpty;
+
+    /// <summary>
+    /// Both halves: the shape CAN have a streaming reader and something ASKED for it. The one question the
+    /// emitters and <c>EmitRegistration</c> must both ask.
+    /// </summary>
+    public static bool EmitsStreamingReader(
+        TypeInfo type,
+        Dictionary<string, TypeCapability>? union
+    ) => StreamingShapeAllows(type) && HasStreamingReader(type, union);
+
+    public static TypeCapability CapabilitiesOfAttribute(INamedTypeSymbol? attributeClass)
+    {
+        if (attributeClass is null)
+            return TypeCapability.All;
+
+        // Walk the base chain: a subclass of a subclass still names its capability.
+        for (var c = attributeClass; c is not null; c = c.BaseType)
+            // The subclass names the ONE capability it exists for - the owner's shape: the base
+            // attribute means "all of them", a subclass means "this one". A type marked with this
+            // attribute and nothing else is declared as a STREAMED type.
+            if (c.Name == "PicoSerializableStreamingAttribute")
+                return TypeCapability.Streaming;
+
+        return TypeCapability.All;
+    }
+
+    public static TypeCapability CapabilityOf(string? methodName) =>
+        methodName switch
+        {
+            "Serialize" or "SerializeToUtf8Bytes" or "SerializeLines" => TypeCapability.Serialize,
+            "Deserialize" or "DeserializeLines" or "DeserializeAsyncEnumerable" =>
+                TypeCapability.Deserialize,
+            "DeserializeFromStreamAsync" => TypeCapability.Streaming,
+            _ => TypeCapability.None,
+        };
 
     /// <summary>
     /// Escapes \\, \", \n, \r, \t for safe embedding in generated C# string literals.
@@ -1963,6 +2261,12 @@ internal static class GenInfrastructure
                 if (na.Key == "IncludeFields" && na.Value.Value is bool bf)
                     includeFields = bf;
 
+            // Which capability the ATTRIBUTE asks for. The base [PicoSerializable] = all of them (that
+            // is what it has always meant); a subclass names the one it exists for. Read from the
+            // attribute's class, not from a named argument: a bool would need a default of false and
+            // would silently turn "all" into "carefully chosen" for every existing consumer.
+            var capabilities = CapabilitiesOfAttribute(attr.AttributeClass);
+
             // [PicoSerializable(typeof(ExternalType))]
             if (
                 attr.ConstructorArguments.Length == 1
@@ -1972,14 +2276,30 @@ internal static class GenInfrastructure
             {
                 var ti = ExpandOneType(externalType, config, attrs, includeFields);
                 if (ti.HasValue)
-                    builder.Add(ti.Value);
+                    builder.Add(
+                        ti.Value with
+                        {
+                            Capabilities = capabilities,
+                            DeclaredCapabilities = capabilities,
+                        }
+                    );
             }
             // [PicoSerializable] — no type argument, use the target symbol itself
+            // An assembly-level attribute has no target type: TargetSymbol is the ASSEMBLY, so the
+            // type has to come from the constructor argument (handled above) — which is why
+            // [assembly: GenerateSerializer(typeof(T))] works and [assembly: PicoSerializable]
+            // cannot (there is nothing for it to name).
             else if (ctx.TargetSymbol is INamedTypeSymbol localType)
             {
                 var ti = ExpandOneType(localType, config, attrs, includeFields);
                 if (ti.HasValue)
-                    builder.Add(ti.Value);
+                    builder.Add(
+                        ti.Value with
+                        {
+                            Capabilities = capabilities,
+                            DeclaredCapabilities = capabilities,
+                        }
+                    );
             }
         }
 

@@ -34,41 +34,9 @@ obj.Value = __v;
 }
 return obj;
 } }
-file static class S11aIniIniStreaming {
-internal static ReadStatus DeserializeStreaming(ref IniReader reader, S11aIni? partial, out
-S11aIni? result) {
-var obj = partial ?? new S11aIni();
-result = obj;
-while (true) {
-reader.Mark();
-if (!reader.Read()) break;
-if (reader.TokenType == TokenType.PropertyName) {
-var __k = reader.GetStringRaw();
-reader.ReadValue(); // fast path: consume pending value
-if (TextHelpers.Eq(__k, "Value"u8)) {
-if (reader.IsNullLiteral)
-{
-throw new System.FormatException($"null value for non-nullable member Value");
-}
-else
-{
-if (!reader.TryGetInt32(out var __v)) throw new System.FormatException($"Expected an integer at offset {reader.BytesConsumed}");
-obj.Value = __v;
-}
-}
-}
-}
-if (reader.NeedsMoreData) {
-reader.RewindToMark();
-return ReadStatus.NeedMoreData;
-}
-result = obj;
-return ReadStatus.Success;
-}
-}
 file static class S11aIni__Reg {
 [ModuleInitializer]
 internal static void Register() {
 IniSerializer.Register<S11aIni>(new S11aIniIniSerializer(), new S11aIniIniDeserializer());
-IniSerializer.RegisterStreaming<S11aIni>(S11aIniIniStreaming.DeserializeStreaming);
+// Streaming deserializer skipped for constructor types
 } }

@@ -63,55 +63,8 @@ __pos++;
 if (reader.Depth != 0) throw new System.FormatException("Truncated container: unexpected end of input");
 return obj;
 } }
-file static class S6MsgpackMsgPackStreaming {
-internal static ReadStatus DeserializeStreaming(ref MsgPackReader reader, out S6Msgpack? result) {
-result = default;
-var obj = new S6Msgpack();
-if (!reader.Read()) return reader.NeedsMoreData ? ReadStatus.NeedMoreData : ReadStatus.EndOfInput;
-bool __isMap = reader.TokenType == TokenType.ObjectStart; int __pos = 0;
-while (true) {
-if (!reader.Read()) return reader.NeedsMoreData ? ReadStatus.NeedMoreData : ReadStatus.EndOfInput;
-if (reader.TokenType == TokenType.ObjectEnd || reader.TokenType == TokenType.ArrayEnd) break;
-int __k;
-if (__isMap) {
-if (reader.TokenType != TokenType.Int32 && reader.TokenType != TokenType.Int64 && reader.TokenType != TokenType.UInt8 && reader.TokenType != TokenType.UInt16 && reader.TokenType != TokenType.UInt32 && reader.TokenType != TokenType.UInt64)
-throw new System.FormatException($"Map keys must be integers at offset {reader.BytesConsumed}");
-if (!reader.TryGetInt32(out __k)) throw new System.FormatException($"Map key out of range at offset {reader.BytesConsumed}");
-if (!reader.Read()) return reader.NeedsMoreData ? ReadStatus.NeedMoreData : ReadStatus.EndOfInput;
-} else {
-__k = __pos;
-}
-switch (__k) {
-case 0:
-obj.V ??= new List<global::System.Collections.Generic.List<int?>>(16);
-if (reader.TokenType == TokenType.ArrayStart) {
-while (reader.Read() && reader.TokenType != TokenType.ArrayEnd) {
-var __nl3 = new List<int?>(16);
-if (reader.TokenType == TokenType.ArrayStart) {
-while (reader.Read() && reader.TokenType != TokenType.ArrayEnd) {
-if (reader.TokenType == TokenType.Null)
-__nl3.Add(default!);
-else {
-if (!reader.TryGetInt32(out var __ev4))
-throw new System.FormatException($"Expected an integer element at offset {reader.BytesConsumed}");
-__nl3.Add(__ev4);
-}
-} }
-obj.V.Add(__nl3);
-}
-}
-break;
-default: if (__isMap) reader.TrySkip(); break; }
-__pos++;
-}
-if (reader.NeedsMoreData) return ReadStatus.NeedMoreData;
-if (reader.Depth != 0) throw new System.FormatException("Truncated container: unexpected end of input");
-result = obj;
-return ReadStatus.Success;
-}
-}
 file static class S6Msgpack__Reg {
 [ModuleInitializer] internal static void Register() {
 MsgPackSerializer.Register<S6Msgpack>(S6MsgpackMsgPackSerializer.Serialize, S6MsgpackMsgPackDeserializer.Deserialize);
-MsgPackSerializer.RegisterStreaming<S6Msgpack>(S6MsgpackMsgPackStreaming.DeserializeStreaming);
+// Streaming skipped for constructor type
 } }

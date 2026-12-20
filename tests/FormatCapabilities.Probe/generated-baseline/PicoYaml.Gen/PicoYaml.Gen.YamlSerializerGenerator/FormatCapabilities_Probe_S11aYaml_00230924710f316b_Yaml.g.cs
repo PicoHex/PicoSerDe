@@ -62,62 +62,6 @@ if (!r.Read()) break;
 }
 return o;
 } }
-file static class S11aYaml_YamlStreaming {
-internal static ReadStatus DeserializeStreaming(ref YamlReader r, S11aYaml? partial, out
-S11aYaml? result) {
-var o = partial ?? new S11aYaml();
-result = o;
-if (!r.IsResumed) {
-r.Mark();
-if (!r.Read()) return r.NeedsMoreData ? ReadStatus.NeedMoreData : ReadStatus.Success;
-}
-while (true) {
-if (r.TokenType != TokenType.PropertyName) {
-r.Mark();
-if (!r.Read()) { result = o; return r.NeedsMoreData ? ReadStatus.NeedMoreData : ReadStatus.Success; }
-continue;
-}
-var k = r.KeySpan;
-if (TextHelpers.Eq(k, "Value"u8)) {
-if (r.IsNullLiteral)
-{
-throw new System.FormatException($"null value for non-nullable member Value");
-}
-else
-{
-if (!r.TryGetInt32(out var __v)) throw new System.FormatException($"Expected an integer at offset {r.BytesConsumed}");
-o.Value = __v;
-}
-if (!r.Read()) break;
-if (r.NeedsMoreData) {
-r.RewindToMark();
-return ReadStatus.NeedMoreData;
-}
-}
-else if (TextHelpers.Eq(k, "Child"u8)) {
-o.Child = __PicoSerDe_FormatCapabilities_Probe.FormatCapabilities_Probe_S11aYaml_00230924710f316bYamlInner.Deserialize(ref r);
-if (r.TokenType == TokenType.None) break; // document ended here
-if (r.NeedsMoreData) {
-r.RewindToMark();
-return ReadStatus.NeedMoreData;
-}
-}
-else {
-r.Mark();
-if (!r.Read()) { result = o; return r.NeedsMoreData ? ReadStatus.NeedMoreData : ReadStatus.Success; }
-}
-}
-// Reached via a container read that hit the buffer end.
-#pragma warning disable CS0162 // generated: branch shape decides reachability
-if (r.NeedsMoreData) {
-r.RewindToMark();
-return ReadStatus.NeedMoreData;
-}
-#pragma warning restore CS0162
-result = o;
-return ReadStatus.Success;
-}
-}
 file static class S11aYaml_YR { [ModuleInitializer] internal static void R() { YamlSerializer.Register<S11aYaml>(new S11aYaml_YS().Serialize, new S11aYaml_YD().Deserialize);
-YamlSerializer.RegisterStreaming<S11aYaml>(S11aYaml_YamlStreaming.DeserializeStreaming);
+// Streaming skipped (constructor type / no streaming usage)
 } }

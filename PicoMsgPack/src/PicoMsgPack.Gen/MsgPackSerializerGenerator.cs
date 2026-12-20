@@ -10,6 +10,7 @@ using DefaultLiterals = PicoSerDe.Gen.DefaultLiterals;
 using FusedEmit = PicoSerDe.Gen.FusedEmit;
 using GenPipeline = PicoSerDe.Gen.GenPipeline;
 using PropertyInfo = PicoSerDe.Gen.PropertyInfo;
+using TypeCapability = PicoSerDe.Gen.TypeCapability;
 using ScalarReadEmit = PicoSerDe.Gen.ScalarReadEmit;
 using TypeInfo = PicoSerDe.Gen.TypeInfo;
 
@@ -82,6 +83,7 @@ public sealed class MsgPackSerializerGenerator : IIncrementalGenerator
         // format's own — its syntax transform, its format attribute, its two diagnostics.
         var usageDriven = GenPipeline.UsageDriven(context, Transform);
         var attrDriven = GenPipeline.AttributeDriven(context, Config, Attrs);
+        var capAttrDriven = GenPipeline.CapabilityAttributeDriven(context, Config, Attrs);
         var shorthandAttr = GenPipeline.ShorthandAttributeDriven(context, Config, Attrs);
         var formatAttr = GenPipeline.FormatAttributeDriven(
             context,
@@ -96,14 +98,23 @@ public sealed class MsgPackSerializerGenerator : IIncrementalGenerator
         GenPipeline.RegisterAnonOutput(context, AnonPipe, asmName);
 
         // Merge all pipelines into one output
-        var all = GenPipeline.Merge(usageDriven, attrDriven, formatAttr, shorthandAttr, poly);
+        var all = GenPipeline.Merge(
+            usageDriven,
+            attrDriven,
+            capAttrDriven,
+            formatAttr,
+            shorthandAttr,
+            poly
+        );
         // Assembly-scoped, exactly like JSON: a helper type is `internal`, and `internal` is
         // not invisible to a consumer the library grants InternalsVisibleTo — the two
         // assemblies would then declare the same helper name and the compiler would pick one
         // silently (CS0436).
+        var caps = GenPipeline.CapabilityDriven(context);
         GenPipeline.RegisterAssemblyScopedTypesOutput(
             context,
             all,
+            caps.Collect(),
             asmName,
             Config.FormatTag,
             GenerateAll
@@ -239,7 +250,11 @@ public sealed class MsgPackSerializerGenerator : IIncrementalGenerator
 
     // ── Source generation ──
 
-    static void GenerateAll(SourceProductionContext spc, ImmutableArray<TypeInfo> types)
+    static void GenerateAll(
+        SourceProductionContext spc,
+        ImmutableArray<TypeInfo> types,
+        Dictionary<string, TypeCapability> capabilityUnion
+    )
     {
         // Collect nested Dictionary types for inner helper generation
         var nestedDictTypes = new Dictionary<string, PropertyInfo>();
@@ -385,7 +400,7 @@ public sealed class MsgPackSerializerGenerator : IIncrementalGenerator
             else if (!t.DerivedTypes.IsDefaultOrEmpty)
                 code = GenPoly(t, typeMap);
             else
-                code = Gen(t);
+                code = Gen(t, capabilityUnion);
             if (!hintNames.Add(hintName))
             {
                 PicoSerDe.Gen.GenInfrastructure.ReportHintNameCollision(
@@ -445,7 +460,10 @@ public sealed class MsgPackSerializerGenerator : IIncrementalGenerator
     static string ScopeTimeSpanHelper(string text) =>
         ScalarReadEmit.ScopeTimeSpanCalls(text, TimeSpanHelperScopedClass);
 
-    static string Gen(TypeInfo type)
+    static string Gen(
+        TypeInfo type,
+        Dictionary<string, TypeCapability> capabilityUnion
+    )
     {
         int c = 0;
         var s = new StringBuilder();
@@ -604,8 +622,11 @@ public sealed class MsgPackSerializerGenerator : IIncrementalGenerator
         s.AppendLine("    } }");
         s.AppendLine();
 
-        // Streaming deserializer (skipped for constructor types)
-        if (hasCtor)
+        // Streaming deserializer. A USAGE as well as a shape - see TomlSerializerGenerator.
+        var mpStreaming =
+            !hasCtor
+            && PicoSerDe.Gen.GenInfrastructure.HasStreamingReader(type, capabilityUnion);
+        if (!mpStreaming)
         { /* skip */
         }
         else
@@ -703,7 +724,7 @@ public sealed class MsgPackSerializerGenerator : IIncrementalGenerator
         s.Append("MsgPackSerializer.Serialize, ");
         s.Append(type.Name);
         s.AppendLine("MsgPackDeserializer.Deserialize);");
-        if (hasCtor)
+        if (!mpStreaming)
             s.AppendLine("        // Streaming skipped for constructor type");
         else
         {

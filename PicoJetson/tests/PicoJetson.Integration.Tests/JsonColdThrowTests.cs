@@ -215,6 +215,12 @@ public class ColdThrowShapeTests
         public static class ColdShapeProbe
         {
             public static ColdShape? Run(byte[] data) => JsonSerializer.Deserialize<ColdShape>(data);
+
+            // The streaming reader is emitted for a type something streams (v2026.20.0). These
+            // assertions read the streaming emitter, so the probe has to ask for one.
+            public static System.Threading.Tasks.ValueTask<ColdShape> RunStream(
+                System.IO.Stream s) =>
+                JsonSerializer.DeserializeFromStreamAsync<ColdShape>(s);
         }
         """;
 }

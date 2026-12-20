@@ -193,6 +193,13 @@ public class StreamingConsistencyTests
         };
         var bytes = JsonSerializer.SerializeToUtf8Bytes(dto);
         var roundTrip = JsonSerializer.Deserialize<ConsistencyBigDto>(bytes);
+
+        // v2026.20.0: the streaming reader exists only for a type something streams (capabilities are
+        // recorded from call sites). This guard is about the streaming path, so it asks for one -
+        // without the call below the type has no streaming emitter to be a thin wrapper over.
+        await JsonSerializer.DeserializeFromStreamAsync<ConsistencyBigDto>(
+            new MemoryStream(bytes)
+        );
         await Assert.That(roundTrip!.A5).IsEqualTo(5);
 
         // File-local generated classes are hidden from Assembly.GetTypes() —

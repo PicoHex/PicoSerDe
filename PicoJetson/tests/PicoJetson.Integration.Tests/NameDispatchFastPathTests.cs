@@ -517,6 +517,13 @@ public class NameDispatchShapeTests
 
             public static byte[] RunPoly() =>
                 JsonSerializer.SerializeToUtf8Bytes<NameShapeAnimal>(new NameShapeDog());
+
+            // The streaming reader exists only for a type something streams (v2026.20.0: the
+            // capability is recorded from a call site). These assertions read the streaming
+            // emitter, so the probe asks for one.
+            public static System.Threading.Tasks.ValueTask<NameShapeOuter> RunStream(
+                System.IO.Stream s) =>
+                JsonSerializer.DeserializeFromStreamAsync<NameShapeOuter>(s);
         }
         """;
 }

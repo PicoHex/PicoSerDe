@@ -39,42 +39,9 @@ __sec = 0;
 }
 return obj;
 } }
-file static class S9IniIniStreaming {
-internal static ReadStatus DeserializeStreaming(ref IniReader reader, S9Ini? partial, out
-S9Ini? result) {
-var obj = partial ?? new S9Ini();
-result = obj;
-int __sec = -1;
-while (true) {
-reader.Mark();
-if (!reader.Read()) break;
-if (reader.TokenType == TokenType.PropertyName) {
-var __k = reader.GetStringRaw();
-reader.ReadValue(); // fast path: consume pending value
-if (__sec == 0) {
-obj.V ??= new System.Collections.Generic.Dictionary<string, int>();
-{ var __dk = Encoding.UTF8.GetString(__k); if (!reader.TryGetInt32(out var __dv)) throw new System.FormatException($"Expected an integer at offset {reader.BytesConsumed}"); obj.V[__dk] = __dv; }
-}
-}
-else if (reader.TokenType == TokenType.ObjectStart) {
-__sec = -1;
-if (TextHelpers.Eq(reader.GetStringRaw(), "V"u8)) {
-obj.V ??= new System.Collections.Generic.Dictionary<string, int>();
-__sec = 0;
-}
-}
-}
-if (reader.NeedsMoreData) {
-reader.RewindToMark();
-return ReadStatus.NeedMoreData;
-}
-result = obj;
-return ReadStatus.Success;
-}
-}
 file static class S9Ini__Reg {
 [ModuleInitializer]
 internal static void Register() {
 IniSerializer.Register<S9Ini>(new S9IniIniSerializer(), new S9IniIniDeserializer());
-IniSerializer.RegisterStreaming<S9Ini>(S9IniIniStreaming.DeserializeStreaming);
+// Streaming deserializer skipped for constructor types
 } }
