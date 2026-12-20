@@ -313,11 +313,25 @@ public class FunctionalTypeMatrix
         await Assert.That(result![1].Value).IsEqualTo(2);
     }
 
+    /// <summary>
+    /// v2026.20.0: a streaming reader is emitted for a type something STREAMS - the capability is
+    /// recorded from the CALL SITE, not from the type's shape. <see cref="Array_Streaming_RoundTrips"/>
+    /// streams an <c>int[]</c> and nothing here streams a <c>string[]</c>, so the int[] delegate exists
+    /// and the string[] one does not. Before this the shape predicate gave both a reader nobody asked
+    /// for; the pair of assertions is what pins that the split is by usage and not by kind.
+    /// </summary>
     [Test]
-    public async Task Array_HasStreamingDelegate_ReturnsTrue()
+    public async Task Array_HasStreamingDelegate_IsDrivenByUsage()
     {
-        await Assert.That(JsonSerializer.HasStreamingDelegate<string[]>()).IsTrue();
         await Assert.That(JsonSerializer.HasStreamingDelegate<int[]>()).IsTrue();
+        await Assert
+            .That(JsonSerializer.HasStreamingDelegate<string[]>())
+            .IsFalse()
+            .Because(
+                "no call site in this assembly streams a string[] - the reader is emitted for a type"
+                    + " something streams. (An assembly that DOES stream one gets it: GeneratorTests and"
+                    + " SgOutputConsistencyTests both stream string[] and both still pass.)"
+            );
     }
 
     [Test]

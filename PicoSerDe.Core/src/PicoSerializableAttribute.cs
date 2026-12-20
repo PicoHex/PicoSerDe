@@ -14,7 +14,10 @@ namespace PicoSerDe.Core;
 /// class Config { }
 /// </code>
 /// </summary>
-[AttributeUsage(AttributeTargets.Class | AttributeTargets.Struct, AllowMultiple = true)]
+[AttributeUsage(
+    AttributeTargets.Class | AttributeTargets.Struct | AttributeTargets.Assembly,
+    AllowMultiple = true
+)]
 public class PicoSerializableAttribute : Attribute
 {
     /// <summary>The type to generate serializers for, or <c>null</c> to use the target type itself.</summary>

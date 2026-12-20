@@ -32,52 +32,15 @@ var __opts = (global::PicoJetson.JsonOptions?)options;
 var reader = new JsonReader(data, maxDepth: __opts?.MaxDepth ?? 256, options: __opts);
 try
 {
-S7Json? result;
-var __status = S7JsonStreaming.DeserializeStreaming(ref reader, null, out result);
-if (__status == ReadStatus.EndOfInput)
-throw __PicoSerDe_ColdJson_FormatCapabilities_Probe.Err("Expected a JSON object at offset ", reader.BytesConsumed, " but found " + reader.TokenType + ".");
-if (__status == ReadStatus.NeedMoreData)
-throw new System.FormatException("Unexpected end of stream while parsing.");
-if (reader.Read()) throw __PicoSerDe_ColdJson_FormatCapabilities_Probe.Err("Unexpected data after the document at offset ", reader.BytesConsumed);
-return result!;
-}
-finally
-{
-reader.Dispose();
-}
-}
-}
-file static class S7JsonSerDeRegistration
-{
-[System.Runtime.CompilerServices.ModuleInitializer]
-internal static void Register()
-{
-global::PicoJetson.JsonSerializer.Register<global::FormatCapabilities.Probe.S7Json>(
-S7JsonJsonSer.Serialize, S7JsonJsonDeserializer.Deserialize);
-global::PicoJetson.JsonSerializer.RegisterStreaming<
-global::FormatCapabilities.Probe.S7Json>(S7JsonStreaming.DeserializeStreaming);
-}
-}
-file static class S7JsonStreaming
-{
-internal static ReadStatus DeserializeStreaming(ref JsonReader reader, S7Json? partial, out S7Json? result)
-{
-result = partial ?? new S7Json();
-// ReadStart runs on the first invocation only.
-if (!reader.IsResumed)
-{
-if (!reader.Read()) return reader.NeedsMoreData ? ReadStatus.NeedMoreData : reader.TokenType != TokenType.None ? ReadStatus.Success : ReadStatus.EndOfInput;
-if (reader.TokenType == TokenType.Null) { result = null; return ReadStatus.Success; }
+var obj = new S7Json();
+reader.Read();
+if (reader.TokenType == TokenType.Null) return null!;
 if (reader.TokenType != TokenType.ObjectStart) throw __PicoSerDe_ColdJson_FormatCapabilities_Probe.Err("Expected a JSON object at offset ", reader.BytesConsumed, " but found " + reader.TokenType + ".");
-}
 bool __ci = reader.Options?.PropertyNameCaseInsensitive ?? true;
-while (true)
+while (reader.Read() && reader.TokenType == TokenType.PropertyName)
 {
-long __snap = reader.BytesConsumed;
-if (!reader.Read()) return reader.NeedsMoreData ? ReadStatus.NeedMoreData : ReadStatus.Success;
-if (reader.TokenType != TokenType.PropertyName) break;
 var propNameSpan = reader.GetStringRaw();
-if (!reader.Read()) return reader.NeedsMoreData ? ReadStatus.NeedMoreData : ReadStatus.EndOfInput;
+reader.Read();
 int __mi = -1;
 switch (propNameSpan.Length)
 {
@@ -113,13 +76,27 @@ throw __PicoSerDe_ColdJson_FormatCapabilities_Probe.Err("Expected an integer ele
 __list_V.Add(checked((int)__lev));
 }
 }
-result.V = new System.Collections.Generic.HashSet<int>(__list_V);
+obj.V = new System.Collections.Generic.HashSet<int>(__list_V);
 }
 else if (reader.Options?.UnmappedMemberHandling == PicoJetson.JsonUnmappedMemberHandling.Disallow)
 throw __PicoSerDe_ColdJson_FormatCapabilities_Probe.Err("Unexpected property '" + Encoding.UTF8.GetString(propNameSpan) + "' at offset ", reader.BytesConsumed);
 else reader.TrySkip();
-if (reader.NeedsMoreData) { reader.RewindTo(__snap); return ReadStatus.NeedMoreData; }
 }
-return ReadStatus.Success;
+if (reader.Read()) throw __PicoSerDe_ColdJson_FormatCapabilities_Probe.Err("Unexpected data after the document at offset ", reader.BytesConsumed);
+return obj;
+}
+finally
+{
+reader.Dispose();
+}
+}
+}
+file static class S7JsonSerDeRegistration
+{
+[System.Runtime.CompilerServices.ModuleInitializer]
+internal static void Register()
+{
+global::PicoJetson.JsonSerializer.Register<global::FormatCapabilities.Probe.S7Json>(
+S7JsonJsonSer.Serialize, S7JsonJsonDeserializer.Deserialize);
 }
 }

@@ -58,47 +58,6 @@ if (!r.Read()) break;
 }
 return o;
 } }
-file static class S8Toml_TomlStreaming {
-internal static ReadStatus DeserializeStreaming(ref TomlReader r, S8Toml? partial, out
-S8Toml? result) {
-var o = partial ?? new S8Toml();
-result = o;
-if (!r.IsResumed) {
-r.Mark(); if (!r.Read()) { if (r.NeedsMoreData) { r.RewindToMark(); return ReadStatus.NeedMoreData; } return ReadStatus.Success; }
-}
-while (true) {
-if (r.TokenType == TokenType.PropertyName) {
-var k = r.KeySpan;
-if (TextHelpers.Eq(k, "V"u8)) {
-var __tmpList = new System.Collections.Generic.List<global::System.Collections.Generic.HashSet<int>>(16);
-if (r.Read() && r.TokenType == TokenType.ArrayStart)
-{
-while (r.Read() && r.TokenType != TokenType.ArrayEnd)
-{
-if (r.TokenType == TokenType.ArrayStart)
-{
-var __tmpList1 = new System.Collections.Generic.List<int>(16);
-while (r.Read() && r.TokenType != TokenType.ArrayEnd)
-{
-r.TryGetInt32(out var __ev);
-__tmpList1.Add(__ev);
-}
-global::System.Collections.Generic.HashSet<int> __cnv1 = default!;
-__cnv1 = new System.Collections.Generic.HashSet<int>(__tmpList1);
-__tmpList.Add(__cnv1);
-}
-}
-}
-o.V = __tmpList;
-}
-if (r.NeedsMoreData) { r.RewindToMark(); return ReadStatus.NeedMoreData; }
-r.Mark(); if (!r.Read()) { if (r.NeedsMoreData) { r.RewindToMark(); result = o; return ReadStatus.NeedMoreData; } result = o; return ReadStatus.Success; }
-continue;
-}
-r.Mark(); if (!r.Read()) { if (r.NeedsMoreData) { r.RewindToMark(); result = o; return ReadStatus.NeedMoreData; } result = o; return ReadStatus.Success; }
-}
-}
-}
 file static class S8Toml_Reg { [ModuleInitializer] internal static void R() { TomlSerializer.Register<S8Toml>(new S8Toml_TomlSer(), new S8Toml_TomlDes());
-TomlSerializer.RegisterStreaming<S8Toml>(S8Toml_TomlStreaming.DeserializeStreaming);
+// Streaming skipped for this type (ctor / arrays of tables / no streaming usage)
 } }

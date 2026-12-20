@@ -84,52 +84,15 @@ var __opts = (global::PicoJetson.JsonOptions?)options;
 var reader = new JsonReader(data, maxDepth: __opts?.MaxDepth ?? 256, options: __opts);
 try
 {
-S15Json? result;
-var __status = S15JsonStreaming.DeserializeStreaming(ref reader, null, out result);
-if (__status == ReadStatus.EndOfInput)
-throw __PicoSerDe_ColdJson_FormatCapabilities_Probe.Err("Expected a JSON object at offset ", reader.BytesConsumed, " but found " + reader.TokenType + ".");
-if (__status == ReadStatus.NeedMoreData)
-throw new System.FormatException("Unexpected end of stream while parsing.");
-if (reader.Read()) throw __PicoSerDe_ColdJson_FormatCapabilities_Probe.Err("Unexpected data after the document at offset ", reader.BytesConsumed);
-return result!;
-}
-finally
-{
-reader.Dispose();
-}
-}
-}
-file static class S15JsonSerDeRegistration
-{
-[System.Runtime.CompilerServices.ModuleInitializer]
-internal static void Register()
-{
-global::PicoJetson.JsonSerializer.Register<global::FormatCapabilities.Probe.S15Json>(
-S15JsonJsonSer.Serialize, S15JsonJsonDeserializer.Deserialize);
-global::PicoJetson.JsonSerializer.RegisterStreaming<
-global::FormatCapabilities.Probe.S15Json>(S15JsonStreaming.DeserializeStreaming);
-}
-}
-file static class S15JsonStreaming
-{
-internal static ReadStatus DeserializeStreaming(ref JsonReader reader, S15Json? partial, out S15Json? result)
-{
-result = partial ?? new S15Json();
-// ReadStart runs on the first invocation only.
-if (!reader.IsResumed)
-{
-if (!reader.Read()) return reader.NeedsMoreData ? ReadStatus.NeedMoreData : reader.TokenType != TokenType.None ? ReadStatus.Success : ReadStatus.EndOfInput;
-if (reader.TokenType == TokenType.Null) { result = null; return ReadStatus.Success; }
+var obj = new S15Json();
+reader.Read();
+if (reader.TokenType == TokenType.Null) return null!;
 if (reader.TokenType != TokenType.ObjectStart) throw __PicoSerDe_ColdJson_FormatCapabilities_Probe.Err("Expected a JSON object at offset ", reader.BytesConsumed, " but found " + reader.TokenType + ".");
-}
 bool __ci = reader.Options?.PropertyNameCaseInsensitive ?? true;
-while (true)
+while (reader.Read() && reader.TokenType == TokenType.PropertyName)
 {
-long __snap = reader.BytesConsumed;
-if (!reader.Read()) return reader.NeedsMoreData ? ReadStatus.NeedMoreData : ReadStatus.Success;
-if (reader.TokenType != TokenType.PropertyName) break;
 var propNameSpan = reader.GetStringRaw();
-if (!reader.Read()) return reader.NeedsMoreData ? ReadStatus.NeedMoreData : ReadStatus.EndOfInput;
+reader.Read();
 int __mi = -1;
 switch (propNameSpan.Length)
 {
@@ -187,7 +150,7 @@ if (__mi == 0)
 {
 if (!reader.TryGetFloat64(out var __floatValue))
 throw __PicoSerDe_ColdJson_FormatCapabilities_Probe.Err("Expected a floating-point number value for property \"F\" at offset ", reader.BytesConsumed);
-result.F = (float)__floatValue;
+obj.F = (float)__floatValue;
 }
 else if (__mi == 1)
 {
@@ -198,7 +161,7 @@ throw __PicoSerDe_ColdJson_FormatCapabilities_Probe.Err("Expected a string or nu
 var __rawBytes = reader.GetStringRaw();
 if (!decimal.TryParse(__rawBytes, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var __decimalValue))
 throw __PicoSerDe_ColdJson_FormatCapabilities_Probe.Err("Expected a decimal number value for property \"D\" at offset ", reader.BytesConsumed);
-result.D = __decimalValue;
+obj.D = __decimalValue;
 }
 else if (__mi == 2)
 {
@@ -223,7 +186,7 @@ else
 __dtOk_When = System.DateTime.TryParse(Encoding.UTF8.GetString(__rawBytes), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out __dt_When);
 if (!__dtOk_When)
 throw __PicoSerDe_ColdJson_FormatCapabilities_Probe.Err("Expected a DateTime value for property \"When\" at offset ", reader.BytesConsumed);
-result.When = __dt_When;
+obj.When = __dt_When;
 }
 else if (__mi == 3)
 {
@@ -236,7 +199,7 @@ System.TimeSpan __timeSpanValue;
 bool __timeSpanValueOk = __PicoSerDe_TimeSpanSpanRead_Json_FormatCapabilities_Probe.TryParse(__rawBytes, null, out __timeSpanValue);
 if (!__timeSpanValueOk)
 throw __PicoSerDe_ColdJson_FormatCapabilities_Probe.Err("Expected a TimeSpan value for property \"Span\" at offset ", reader.BytesConsumed);
-result.Span = __timeSpanValue;
+obj.Span = __timeSpanValue;
 }
 else if (__mi == 4)
 {
@@ -247,12 +210,12 @@ throw __PicoSerDe_ColdJson_FormatCapabilities_Probe.Err("Expected String value f
 var __rawBytes = reader.GetStringRaw();
 if (!System.Guid.TryParse(__rawBytes, out var __guidValue))
 throw __PicoSerDe_ColdJson_FormatCapabilities_Probe.Err("Expected a Guid value for property \"Id\" at offset ", reader.BytesConsumed);
-result.Id = __guidValue;
+obj.Id = __guidValue;
 }
 else if (__mi == 5)
 {
 if (reader.TokenType == TokenType.Null)
-result.Day = null;
+obj.Day = null;
 else
 {
 if (reader.TokenType is not (TokenType.String or TokenType.Int32 or TokenType.Int64 or TokenType.Float32 or TokenType.Float64))
@@ -285,14 +248,28 @@ __enumOk_Day = System.Enum.TryParse<global::System.DayOfWeek>(Encoding.UTF8.GetS
 }
 if (!__enumOk_Day)
 throw __PicoSerDe_ColdJson_FormatCapabilities_Probe.Err("Expected an enum value value for property \"Day\" at offset ", reader.BytesConsumed);
-result.Day = __enumValue;
+obj.Day = __enumValue;
 }
 }
 else if (reader.Options?.UnmappedMemberHandling == PicoJetson.JsonUnmappedMemberHandling.Disallow)
 throw __PicoSerDe_ColdJson_FormatCapabilities_Probe.Err("Unexpected property '" + Encoding.UTF8.GetString(propNameSpan) + "' at offset ", reader.BytesConsumed);
 else reader.TrySkip();
-if (reader.NeedsMoreData) { reader.RewindTo(__snap); return ReadStatus.NeedMoreData; }
 }
-return ReadStatus.Success;
+if (reader.Read()) throw __PicoSerDe_ColdJson_FormatCapabilities_Probe.Err("Unexpected data after the document at offset ", reader.BytesConsumed);
+return obj;
+}
+finally
+{
+reader.Dispose();
+}
+}
+}
+file static class S15JsonSerDeRegistration
+{
+[System.Runtime.CompilerServices.ModuleInitializer]
+internal static void Register()
+{
+global::PicoJetson.JsonSerializer.Register<global::FormatCapabilities.Probe.S15Json>(
+S15JsonJsonSer.Serialize, S15JsonJsonDeserializer.Deserialize);
 }
 }

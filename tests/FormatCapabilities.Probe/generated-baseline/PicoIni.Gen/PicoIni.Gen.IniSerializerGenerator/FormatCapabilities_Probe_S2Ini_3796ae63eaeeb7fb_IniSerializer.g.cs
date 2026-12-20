@@ -22,30 +22,9 @@ reader.ReadValue(); // fast path: consume pending value
 }
 return obj;
 } }
-file static class S2IniIniStreaming {
-internal static ReadStatus DeserializeStreaming(ref IniReader reader, S2Ini? partial, out
-S2Ini? result) {
-var obj = partial ?? new S2Ini();
-result = obj;
-while (true) {
-reader.Mark();
-if (!reader.Read()) break;
-if (reader.TokenType == TokenType.PropertyName) {
-var __k = reader.GetStringRaw();
-reader.ReadValue(); // fast path: consume pending value
-}
-}
-if (reader.NeedsMoreData) {
-reader.RewindToMark();
-return ReadStatus.NeedMoreData;
-}
-result = obj;
-return ReadStatus.Success;
-}
-}
 file static class S2Ini__Reg {
 [ModuleInitializer]
 internal static void Register() {
 IniSerializer.Register<S2Ini>(new S2IniIniSerializer(), new S2IniIniDeserializer());
-IniSerializer.RegisterStreaming<S2Ini>(S2IniIniStreaming.DeserializeStreaming);
+// Streaming deserializer skipped for constructor types
 } }

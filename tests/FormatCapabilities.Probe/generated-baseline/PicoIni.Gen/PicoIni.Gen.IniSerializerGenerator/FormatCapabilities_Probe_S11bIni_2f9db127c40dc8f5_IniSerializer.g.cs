@@ -68,58 +68,9 @@ __sec = 0;
 }
 return obj;
 } }
-file static class S11bIniIniStreaming {
-internal static ReadStatus DeserializeStreaming(ref IniReader reader, S11bIni? partial, out
-S11bIni? result) {
-var obj = partial ?? new S11bIni();
-result = obj;
-int __sec = -1;
-while (true) {
-reader.Mark();
-if (!reader.Read()) break;
-if (reader.TokenType == TokenType.PropertyName) {
-var __k = reader.GetStringRaw();
-reader.ReadValue(); // fast path: consume pending value
-if (__sec < 0 && TextHelpers.Eq(__k, "Name"u8)) {
-if (reader.IsNullLiteral)
-{
-obj.Name = null!;
-}
-else
-{
-obj.Name = Encoding.UTF8.GetString(reader.GetStringRaw());
-}
-}
-if (__sec == 0 && TextHelpers.Eq(__k, "N"u8)) { if (reader.IsNullLiteral)
-{
-throw new System.FormatException($"null value for non-nullable member N");
-}
-else
-{
-if (!reader.TryGetInt32(out var __v)) throw new System.FormatException($"Expected an integer at offset {reader.BytesConsumed}");
-obj.B!.N = __v;
-}
-}
-}
-else if (reader.TokenType == TokenType.ObjectStart) {
-__sec = -1;
-if (TextHelpers.Eq(reader.GetStringRaw(), "B"u8)) {
-obj.B ??= new global::FormatCapabilities.Probe.S11bIniPartner();
-__sec = 0;
-}
-}
-}
-if (reader.NeedsMoreData) {
-reader.RewindToMark();
-return ReadStatus.NeedMoreData;
-}
-result = obj;
-return ReadStatus.Success;
-}
-}
 file static class S11bIni__Reg {
 [ModuleInitializer]
 internal static void Register() {
 IniSerializer.Register<S11bIni>(new S11bIniIniSerializer(), new S11bIniIniDeserializer());
-IniSerializer.RegisterStreaming<S11bIni>(S11bIniIniStreaming.DeserializeStreaming);
+// Streaming deserializer skipped for constructor types
 } }

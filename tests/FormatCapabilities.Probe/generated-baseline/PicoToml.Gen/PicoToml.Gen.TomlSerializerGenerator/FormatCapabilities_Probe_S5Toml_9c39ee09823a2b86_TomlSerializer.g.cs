@@ -25,25 +25,6 @@ if (!r.Read()) break;
 }
 return o;
 } }
-file static class S5Toml_TomlStreaming {
-internal static ReadStatus DeserializeStreaming(ref TomlReader r, S5Toml? partial, out
-S5Toml? result) {
-var o = partial ?? new S5Toml();
-result = o;
-if (!r.IsResumed) {
-r.Mark(); if (!r.Read()) { if (r.NeedsMoreData) { r.RewindToMark(); return ReadStatus.NeedMoreData; } return ReadStatus.Success; }
-}
-while (true) {
-if (r.TokenType == TokenType.PropertyName) {
-var k = r.KeySpan;
-if (r.NeedsMoreData) { r.RewindToMark(); return ReadStatus.NeedMoreData; }
-r.Mark(); if (!r.Read()) { if (r.NeedsMoreData) { r.RewindToMark(); result = o; return ReadStatus.NeedMoreData; } result = o; return ReadStatus.Success; }
-continue;
-}
-r.Mark(); if (!r.Read()) { if (r.NeedsMoreData) { r.RewindToMark(); result = o; return ReadStatus.NeedMoreData; } result = o; return ReadStatus.Success; }
-}
-}
-}
 file static class S5Toml_Reg { [ModuleInitializer] internal static void R() { TomlSerializer.Register<S5Toml>(new S5Toml_TomlSer(), new S5Toml_TomlDes());
-TomlSerializer.RegisterStreaming<S5Toml>(S5Toml_TomlStreaming.DeserializeStreaming);
+// Streaming skipped for this type (ctor / arrays of tables / no streaming usage)
 } }

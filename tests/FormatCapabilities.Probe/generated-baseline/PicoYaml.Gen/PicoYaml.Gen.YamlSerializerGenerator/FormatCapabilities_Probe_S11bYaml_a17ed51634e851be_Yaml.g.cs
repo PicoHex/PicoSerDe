@@ -61,61 +61,6 @@ if (!r.Read()) break;
 }
 return o;
 } }
-file static class S11bYaml_YamlStreaming {
-internal static ReadStatus DeserializeStreaming(ref YamlReader r, S11bYaml? partial, out
-S11bYaml? result) {
-var o = partial ?? new S11bYaml();
-result = o;
-if (!r.IsResumed) {
-r.Mark();
-if (!r.Read()) return r.NeedsMoreData ? ReadStatus.NeedMoreData : ReadStatus.Success;
-}
-while (true) {
-if (r.TokenType != TokenType.PropertyName) {
-r.Mark();
-if (!r.Read()) { result = o; return r.NeedsMoreData ? ReadStatus.NeedMoreData : ReadStatus.Success; }
-continue;
-}
-var k = r.KeySpan;
-if (TextHelpers.Eq(k, "Name"u8)) {
-if (r.IsNullLiteral)
-{
-o.Name = null!;
-}
-else
-{
-o.Name = Encoding.UTF8.GetString(r.ValueSpan);
-}
-if (!r.Read()) break;
-if (r.NeedsMoreData) {
-r.RewindToMark();
-return ReadStatus.NeedMoreData;
-}
-}
-else if (TextHelpers.Eq(k, "B"u8)) {
-o.B = __PicoSerDe_FormatCapabilities_Probe.FormatCapabilities_Probe_S11bYamlPartner_bd1cb1bf8e810b18YamlInner.Deserialize(ref r);
-if (r.TokenType == TokenType.None) break; // document ended here
-if (r.NeedsMoreData) {
-r.RewindToMark();
-return ReadStatus.NeedMoreData;
-}
-}
-else {
-r.Mark();
-if (!r.Read()) { result = o; return r.NeedsMoreData ? ReadStatus.NeedMoreData : ReadStatus.Success; }
-}
-}
-// Reached via a container read that hit the buffer end.
-#pragma warning disable CS0162 // generated: branch shape decides reachability
-if (r.NeedsMoreData) {
-r.RewindToMark();
-return ReadStatus.NeedMoreData;
-}
-#pragma warning restore CS0162
-result = o;
-return ReadStatus.Success;
-}
-}
 file static class S11bYaml_YR { [ModuleInitializer] internal static void R() { YamlSerializer.Register<S11bYaml>(new S11bYaml_YS().Serialize, new S11bYaml_YD().Deserialize);
-YamlSerializer.RegisterStreaming<S11bYaml>(S11bYaml_YamlStreaming.DeserializeStreaming);
+// Streaming skipped (constructor type / no streaming usage)
 } }

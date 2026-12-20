@@ -62,46 +62,6 @@ if (!r.Read()) break;
 }
 return o;
 } }
-file static class S11aToml_TomlStreaming {
-internal static ReadStatus DeserializeStreaming(ref TomlReader r, S11aToml? partial, out
-S11aToml? result) {
-var o = partial ?? new S11aToml();
-result = o;
-if (!r.IsResumed) {
-r.Mark(); if (!r.Read()) { if (r.NeedsMoreData) { r.RewindToMark(); return ReadStatus.NeedMoreData; } return ReadStatus.Success; }
-}
-while (true) {
-if (r.TokenType == TokenType.PropertyName) {
-var k = r.KeySpan;
-if (TextHelpers.Eq(k, "Value"u8)) {
-if (r.IsNullLiteral)
-{
-throw new System.FormatException($"null value for non-nullable member Value");
-}
-else
-{
-if (!r.TryGetInt32(out var __v)) throw new System.FormatException($"Expected an integer at offset {r.BytesConsumed}");
-o.Value = __v;
-}
-}
-if (r.NeedsMoreData) { r.RewindToMark(); return ReadStatus.NeedMoreData; }
-r.Mark(); if (!r.Read()) { if (r.NeedsMoreData) { r.RewindToMark(); result = o; return ReadStatus.NeedMoreData; } result = o; return ReadStatus.Success; }
-continue;
-}
-if (r.TokenType == TokenType.ObjectStart) {
-var __tblPos = r.BytesConsumed;
-var tbl = r.TablePath;
-if (TextHelpers.Eq(tbl, "Child"u8)) {
-o.Child = __PicoSerDe_FormatCapabilities_Probe.FormatCapabilities_Probe_S11aToml_b414e93c384f26fcTomlInner.Deserialize(ref r);
-}
-if (r.NeedsMoreData) { r.RewindToMark(); return ReadStatus.NeedMoreData; }
-if (r.BytesConsumed == __tblPos) { r.Mark(); if (!r.Read()) { if (r.NeedsMoreData) { r.RewindToMark(); result = o; return ReadStatus.NeedMoreData; } result = o; return ReadStatus.Success; } }
-continue;
-}
-r.Mark(); if (!r.Read()) { if (r.NeedsMoreData) { r.RewindToMark(); result = o; return ReadStatus.NeedMoreData; } result = o; return ReadStatus.Success; }
-}
-}
-}
 file static class S11aToml_Reg { [ModuleInitializer] internal static void R() { TomlSerializer.Register<S11aToml>(new S11aToml_TomlSer(), new S11aToml_TomlDes());
-TomlSerializer.RegisterStreaming<S11aToml>(S11aToml_TomlStreaming.DeserializeStreaming);
+// Streaming skipped for this type (ctor / arrays of tables / no streaming usage)
 } }

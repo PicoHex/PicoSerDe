@@ -118,6 +118,14 @@ public class CaseInsensitiveHoistShapeTests
         public static class HoistShapeProbe
         {
             public static HoistShape? Run(byte[] data) => JsonSerializer.Deserialize<HoistShape>(data);
+
+            // The streaming reader only exists for a type something streams (v2026.20.0: capabilities
+            // are recorded from call sites). This probe reads the STREAMING emitter, so it has to ask
+            // for one - without this line there is no `DeserializeStreaming` to assert on, and the
+            // test fails with "Sequence contains no matching element" rather than a wrong shape.
+            public static System.Threading.Tasks.ValueTask<HoistShape> RunStream(
+                System.IO.Stream s) =>
+                JsonSerializer.DeserializeFromStreamAsync<HoistShape>(s);
         }
         """;
 }

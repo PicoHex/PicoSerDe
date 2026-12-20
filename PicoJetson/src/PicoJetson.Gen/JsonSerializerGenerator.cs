@@ -11,6 +11,7 @@ using DefaultLiterals = PicoSerDe.Gen.DefaultLiterals;
 using FusedEmit = PicoSerDe.Gen.FusedEmit;
 using GenPipeline = PicoSerDe.Gen.GenPipeline;
 using PropertyInfo = PicoSerDe.Gen.PropertyInfo;
+using TypeCapability = PicoSerDe.Gen.TypeCapability;
 using ScalarReadEmit = PicoSerDe.Gen.ScalarReadEmit;
 using TypeInfo = PicoSerDe.Gen.TypeInfo;
 
@@ -99,6 +100,7 @@ public sealed class JsonSerializerGenerator : IIncrementalGenerator
         // format's own — its syntax transform, its format attribute, its two diagnostics.
         var usageDriven = GenPipeline.UsageDriven(context, Transform);
         var attrDriven = GenPipeline.AttributeDriven(context, Config, Attrs);
+        var capAttrDriven = GenPipeline.CapabilityAttributeDriven(context, Config, Attrs);
         var shorthandAttr = GenPipeline.ShorthandAttributeDriven(context, Config, Attrs);
         var formatAttr = GenPipeline.FormatAttributeDriven(
             context,
@@ -113,10 +115,22 @@ public sealed class JsonSerializerGenerator : IIncrementalGenerator
         GenPipeline.RegisterAnonOutput(context, AnonPipe, asmName);
 
         // Merge all pipelines into one output
-        var all = GenPipeline.Merge(usageDriven, attrDriven, formatAttr, shorthandAttr, poly);
+        var all = GenPipeline.Merge(
+            usageDriven,
+            attrDriven,
+            capAttrDriven,
+            formatAttr,
+            shorthandAttr,
+            poly
+        );
+        // The capability claims ride on their own pipeline: a call site naming an abstract polymorphic
+        // base is a type the usage pipeline cannot build, and dropping its shape record must not drop
+        // the request for a streaming reader.
+        var caps = GenPipeline.CapabilityDriven(context);
         GenPipeline.RegisterAssemblyScopedTypesOutput(
             context,
             all,
+            caps.Collect(),
             asmName,
             Config.FormatTag,
             GenerateAll
@@ -309,7 +323,11 @@ public sealed class JsonSerializerGenerator : IIncrementalGenerator
 
     // ── Source generation ──
 
-    private static void GenerateAll(SourceProductionContext spc, ImmutableArray<TypeInfo> types)
+    private static void GenerateAll(
+        SourceProductionContext spc,
+        ImmutableArray<TypeInfo> types,
+        Dictionary<string, TypeCapability> capabilityUnion
+    )
     {
         var hintNames = new HashSet<string>();
 
@@ -550,7 +568,7 @@ public sealed class JsonSerializerGenerator : IIncrementalGenerator
             var safeFq = PicoSerDe.Gen.GenInfrastructure.UniqueName(type.FullyQualifiedName ?? "");
             var mainHintName = $"{safeFq}_JsonSerializer.g.cs";
 
-            var source = GenerateTypeCode(type, typeMap);
+            var source = GenerateTypeCode(type, typeMap, capabilityUnion);
             if (!hintNames.Add(mainHintName))
             {
                 spc.ReportDiagnostic(
@@ -1805,7 +1823,8 @@ public sealed class JsonSerializerGenerator : IIncrementalGenerator
 
     private static string GenerateTypeCode(
         TypeInfo type,
-        Dictionary<string, TypeInfo> derivedLookup
+        Dictionary<string, TypeInfo> derivedLookup,
+        Dictionary<string, TypeCapability> capabilityUnion
     )
     {
         var sb = new StringBuilder();
@@ -1838,9 +1857,10 @@ public sealed class JsonSerializerGenerator : IIncrementalGenerator
             sb.AppendLine();
             EmitArrayDeserializer(sb, type);
             sb.AppendLine();
-            EmitRegistration(sb, type);
+            EmitRegistration(sb, type, capabilityUnion);
             sb.AppendLine();
-            EmitArrayStreamingDeserializer(sb, type);
+            if (PicoSerDe.Gen.GenInfrastructure.EmitsStreamingReader(type, capabilityUnion))
+                EmitArrayStreamingDeserializer(sb, type);
         }
         else if (!type.DerivedTypes.IsDefaultOrEmpty)
         {
@@ -1849,24 +1869,25 @@ public sealed class JsonSerializerGenerator : IIncrementalGenerator
             sb.AppendLine();
             EmitPolyDeserializer(sb, type, derivedLookup);
             sb.AppendLine();
-            EmitRegistration(sb, type);
+            EmitRegistration(sb, type, capabilityUnion);
             sb.AppendLine();
-            EmitPolyStreamingDeserializer(sb, type, derivedLookup);
+            if (PicoSerDe.Gen.GenInfrastructure.EmitsStreamingReader(type, capabilityUnion))
+                EmitPolyStreamingDeserializer(sb, type, derivedLookup);
         }
         else
         {
             // Regular type: static method serializer + interface deserializer
             EmitSerializer(sb, type);
             sb.AppendLine();
-            EmitDeserializer(sb, type);
+            EmitDeserializer(sb, type, capabilityUnion);
             sb.AppendLine();
-            EmitRegistration(sb, type);
+            EmitRegistration(sb, type, capabilityUnion);
             sb.AppendLine();
             // Skip streaming for value types (shared StreamingFunc<T> delegate
             // cannot express Nullable<T> parameters — struct DTOs keep the
             // direct deserialization path) and for types with [JsonConstructor].
             var hasCtor = !type.CtorParams.IsDefaultOrEmpty && type.CtorParams.Length > 0;
-            if (type.Properties.Length > 0 && !type.IsValueType)
+            if (PicoSerDe.Gen.GenInfrastructure.EmitsStreamingReader(type, capabilityUnion))
                 EmitStreamingDeserializer(sb, type);
         }
 
@@ -3178,7 +3199,11 @@ public sealed class JsonSerializerGenerator : IIncrementalGenerator
 
     // ── Deserializer emission ──
 
-    private static void EmitDeserializer(StringBuilder sb, TypeInfo type)
+    private static void EmitDeserializer(
+        StringBuilder sb,
+        TypeInfo type,
+        Dictionary<string, TypeCapability> capabilityUnion
+    )
     {
         var hasCtor = !type.CtorParams.IsDefaultOrEmpty && type.CtorParams.Length > 0;
 
@@ -3199,7 +3224,14 @@ public sealed class JsonSerializerGenerator : IIncrementalGenerator
         sb.AppendLine("            try");
         sb.AppendLine("            {");
 
-        if (type.Properties.Length > 0 && !type.IsValueType)
+        // The thin wrapper needs the streaming reader - it IS the property dispatch chain. A type
+        // with no streaming capability falls to the `else` branch, which is the same emitter written
+        // out inline (it is what ctor/value types already use), so nothing is lost by not streaming it.
+        if (
+            type.Properties.Length > 0
+            && !type.IsValueType
+            && PicoSerDe.Gen.GenInfrastructure.EmitsStreamingReader(type, capabilityUnion)
+        )
         {
             // ── Thin wrapper over the streaming delegate ──
             // The single property dispatch chain lives in {Type}Streaming.
@@ -6101,7 +6133,11 @@ public sealed class JsonSerializerGenerator : IIncrementalGenerator
         }
     }
 
-    private static void EmitRegistration(StringBuilder sb, TypeInfo type)
+    private static void EmitRegistration(
+        StringBuilder sb,
+        TypeInfo type,
+        Dictionary<string, TypeCapability> capabilityUnion
+    )
     {
         // For array types, use the actual array FQN (e.g. "string[]") as the
         // generic type parameter. For regular types, reconstruct from namespace+name.
@@ -6128,11 +6164,7 @@ public sealed class JsonSerializerGenerator : IIncrementalGenerator
         sb.AppendLine(".Deserialize);");
         // Streaming: emitted for regular (class only), array, and poly types.
         // (EmitPolyStreamingDeserializer fills the original gap.)
-        if (
-            (type.Properties.Length > 0 && !type.IsValueType)
-            || type.ArrayElementKind is not null
-            || !type.DerivedTypes.IsDefaultOrEmpty
-        )
+        if (PicoSerDe.Gen.GenInfrastructure.EmitsStreamingReader(type, capabilityUnion))
         {
             sb.AppendLine("        global::PicoJetson.JsonSerializer.RegisterStreaming<");
             sb.Append(typeRef);

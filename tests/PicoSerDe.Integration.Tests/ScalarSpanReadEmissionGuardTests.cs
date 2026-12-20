@@ -134,9 +134,16 @@ public class ScalarSpanReadEmissionGuardTests
             )
         );
 
+        // v2026.20.0 note: this number fell from 6+ to 3 when the streaming readers stopped being
+        // emitted for a type nobody streams (the probe corpus is attribute-free POCOs reached through
+        // Deserialize, so it has no streaming call site). The INI streaming reader carried the same
+        // Utf8Parser sites as the synchronous one; it is the SYNCHRONOUS set this guard is about, and
+        // that set is unchanged. The threshold is lowered to the synchronous count with that reason
+        // recorded rather than the guard being deleted - what it protects (using Utf8Parser is a
+        // deliberate widening decision, not a refactor) still holds for every site that remains.
         await Assert
             .That(sites.Count)
-            .IsGreaterThanOrEqualTo(6)
+            .IsGreaterThanOrEqualTo(3)
             .Because(
                 "INI's reader reads decimal/Guid/TimeSpan through Utf8Parser, which is the narrower "
                     + "parser; converting it would widen the accepted set rather than preserve it. If "

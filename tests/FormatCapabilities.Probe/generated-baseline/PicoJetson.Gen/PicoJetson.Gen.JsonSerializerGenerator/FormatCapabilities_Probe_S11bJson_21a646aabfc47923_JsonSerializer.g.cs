@@ -51,52 +51,15 @@ var __opts = (global::PicoJetson.JsonOptions?)options;
 var reader = new JsonReader(data, maxDepth: __opts?.MaxDepth ?? 256, options: __opts);
 try
 {
-S11bJson? result;
-var __status = S11bJsonStreaming.DeserializeStreaming(ref reader, null, out result);
-if (__status == ReadStatus.EndOfInput)
-throw __PicoSerDe_ColdJson_FormatCapabilities_Probe.Err("Expected a JSON object at offset ", reader.BytesConsumed, " but found " + reader.TokenType + ".");
-if (__status == ReadStatus.NeedMoreData)
-throw new System.FormatException("Unexpected end of stream while parsing.");
-if (reader.Read()) throw __PicoSerDe_ColdJson_FormatCapabilities_Probe.Err("Unexpected data after the document at offset ", reader.BytesConsumed);
-return result!;
-}
-finally
-{
-reader.Dispose();
-}
-}
-}
-file static class S11bJsonSerDeRegistration
-{
-[System.Runtime.CompilerServices.ModuleInitializer]
-internal static void Register()
-{
-global::PicoJetson.JsonSerializer.Register<global::FormatCapabilities.Probe.S11bJson>(
-S11bJsonJsonSer.Serialize, S11bJsonJsonDeserializer.Deserialize);
-global::PicoJetson.JsonSerializer.RegisterStreaming<
-global::FormatCapabilities.Probe.S11bJson>(S11bJsonStreaming.DeserializeStreaming);
-}
-}
-file static class S11bJsonStreaming
-{
-internal static ReadStatus DeserializeStreaming(ref JsonReader reader, S11bJson? partial, out S11bJson? result)
-{
-result = partial ?? new S11bJson();
-// ReadStart runs on the first invocation only.
-if (!reader.IsResumed)
-{
-if (!reader.Read()) return reader.NeedsMoreData ? ReadStatus.NeedMoreData : reader.TokenType != TokenType.None ? ReadStatus.Success : ReadStatus.EndOfInput;
-if (reader.TokenType == TokenType.Null) { result = null; return ReadStatus.Success; }
+var obj = new S11bJson();
+reader.Read();
+if (reader.TokenType == TokenType.Null) return null!;
 if (reader.TokenType != TokenType.ObjectStart) throw __PicoSerDe_ColdJson_FormatCapabilities_Probe.Err("Expected a JSON object at offset ", reader.BytesConsumed, " but found " + reader.TokenType + ".");
-}
 bool __ci = reader.Options?.PropertyNameCaseInsensitive ?? true;
-while (true)
+while (reader.Read() && reader.TokenType == TokenType.PropertyName)
 {
-long __snap = reader.BytesConsumed;
-if (!reader.Read()) return reader.NeedsMoreData ? ReadStatus.NeedMoreData : ReadStatus.Success;
-if (reader.TokenType != TokenType.PropertyName) break;
 var propNameSpan = reader.GetStringRaw();
-if (!reader.Read()) return reader.NeedsMoreData ? ReadStatus.NeedMoreData : ReadStatus.EndOfInput;
+reader.Read();
 int __mi = -1;
 switch (propNameSpan.Length)
 {
@@ -122,20 +85,34 @@ if (reader.TokenType != TokenType.String)
 {
 throw __PicoSerDe_ColdJson_FormatCapabilities_Probe.Err("Expected String value for property \"Name\" at offset ", reader.BytesConsumed);
 }
-result.Name = Encoding.UTF8.GetString(reader.GetStringRaw());
+obj.Name = Encoding.UTF8.GetString(reader.GetStringRaw());
 }
 else if (__mi == 1)
 {
 if (reader.TokenType == TokenType.Null)
-result.B = null;
+obj.B = null;
 else
-result.B = __PicoSerDe_FormatCapabilities_Probe.FormatCapabilities_Probe_S11bJsonPartner_601b6887da4786e7JsonInner.Deserialize(ref reader);
+obj.B = __PicoSerDe_FormatCapabilities_Probe.FormatCapabilities_Probe_S11bJsonPartner_601b6887da4786e7JsonInner.Deserialize(ref reader);
 }
 else if (reader.Options?.UnmappedMemberHandling == PicoJetson.JsonUnmappedMemberHandling.Disallow)
 throw __PicoSerDe_ColdJson_FormatCapabilities_Probe.Err("Unexpected property '" + Encoding.UTF8.GetString(propNameSpan) + "' at offset ", reader.BytesConsumed);
 else reader.TrySkip();
-if (reader.NeedsMoreData) { reader.RewindTo(__snap); return ReadStatus.NeedMoreData; }
 }
-return ReadStatus.Success;
+if (reader.Read()) throw __PicoSerDe_ColdJson_FormatCapabilities_Probe.Err("Unexpected data after the document at offset ", reader.BytesConsumed);
+return obj;
+}
+finally
+{
+reader.Dispose();
+}
+}
+}
+file static class S11bJsonSerDeRegistration
+{
+[System.Runtime.CompilerServices.ModuleInitializer]
+internal static void Register()
+{
+global::PicoJetson.JsonSerializer.Register<global::FormatCapabilities.Probe.S11bJson>(
+S11bJsonJsonSer.Serialize, S11bJsonJsonDeserializer.Deserialize);
 }
 }
