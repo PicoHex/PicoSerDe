@@ -457,6 +457,23 @@ var result = JsonSerializer.Deserialize<SessionEntry>(json);
 | TOML / YAML poly support | ✅ |
 | INI / MsgPack poly support | ✅ |
 
+**What a `[PicoPolymorphic]` base costs in generated code (measured, 20 variants x 2 properties).**
+The polymorphic block inlines each variant's property writer into its `switch`, and the variant also gets its
+own per-type serializer - so the same emitters exist **twice**, once in the base's file and once per variant.
+Native MethodCode in an AOT publish: base poly block **57,621 B**, the 20 per-type files **57,486 B** (the
+variant's own `Serialize` 1,117 B, its streaming reader 1,067 B, its deserializer 447 B). The base file is
+**2,534 generated lines** against 134 per variant.
+
+Two consequences worth knowing before pointing it at a large hierarchy:
+
+- **The serializer and deserializer are duplicated by design** (the base's `switch` is what picks the variant
+  and writes the discriminator, so it has to know every variant's shape). Streaming is not: it is emitted for
+  every type, and it is **59% of the generated text** (96 of 134 lines per variant) and **43,537 B** of the
+  probe's 566,474 B of native MethodCode - for a path most callers never take.
+- **If you do not need the discriminator on the wire**, dropping `[PicoPolymorphic]`/`[PicoDerivedType]` and
+  dispatching by a hand-written registry removes both copies; the wire bytes are unchanged (measured
+  downstream on a 138-variant hierarchy: IL -212,480 B, AOT -429,056 B, golden unchanged).
+
 ### DOM Layer (PicoDocument / PicoElement)
 
 Schema-less JSON inspection without `System.Text.Json`. Zero-copy.
