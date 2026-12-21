@@ -332,12 +332,14 @@ MsgPackSerializer.SerializeToUtf8Bytes<T>(value)   // → byte[]  (PicoMsgPack)
 
 ### Attribute-Driven Registration
 
-PicoSerDe source generators discover types through **four independent pipelines**:
+PicoSerDe source generators discover types through **six independent pipelines**:
 
-1. **Usage-driven** — calling `Serialize<T>()` or `Deserialize<T>()` triggers generation for `T`
-2. **Generic attribute** — `[PicoSerializable]` marks a type for all referenced format modules
-3. **Format-specific attribute** — `[PicoJsonSerializable]` / `[PicoIniSerializable]` / etc. marks a type for one format
-4. **Shorthand attribute** — `[GenerateSerializer(typeof(T))]` for central registration
+1. **Usage-driven** — calling `Serialize<T>()`, `Deserialize<T>()` or `DeserializeFromStreamAsync<T>()` triggers generation for `T`
+2. **Generic attribute** — `[PicoSerializable]` marks a type for all referenced format modules (all capabilities)
+3. **Capability attribute** — `[PicoSerializableStreaming]`, a subclass of `[PicoSerializable]`, declares the streaming reader only
+4. **Format-specific attribute** — `[PicoJsonSerializable]` / `[PicoIniSerializable]` / etc. marks a type for one format
+5. **Shorthand attribute** — `[GenerateSerializer(typeof(T))]` for central registration (type or `[assembly: …]`)
+6. **Polymorphic** — `[PicoDerivedType(typeof(Derived), "tag")]` on a base names a derived type
 
 ```csharp
 // All referenced formats generate serializers
@@ -361,6 +363,7 @@ class PicoSerDeConfig { }
 | Attribute | Scope | Defined in |
 |-----------|-------|------------|
 | `[PicoSerializable]` | All formats — direct or `typeof(T)` | `PicoSerDe.Core` |
+| `[PicoSerializableStreaming]` | Subclass of `[PicoSerializable]` — declares the streaming reader only | `PicoSerDe.Core` |
 | `[GenerateSerializer]` | Shorthand for `PicoSerializable(typeof(T))` | `PicoSerDe.Core` |
 | `[PicoJsonSerializable]` | JSON only | `PicoJetson` |
 | `[PicoIniSerializable]` | INI only | `PicoIni` |
@@ -369,6 +372,26 @@ class PicoSerDeConfig { }
 | `[PicoYamlSerializable]` | YAML only | `PicoYaml` |
 
 No attributes are required for basic usage — calling `Serialize<T>()` automatically triggers generation.
+
+### Capabilities — what a generator emits for a type
+
+A generator emits the code a type is **used for**, not everything its shape allows. The streaming reader is a
+whole extra emitter per type (59% of the generated text in a 20-variant probe; 43,537 B of that probe's
+566,474 B of native MethodCode), so a type gets one only when something asks for it:
+
+| Source | Capability recorded for `T` |
+|---|---|
+| a `DeserializeFromStreamAsync<T>()` call site | **Streaming** |
+| `[PicoSerializable]` (the base attribute) | **all** — serializer, deserializer, streaming reader |
+| `[PicoSerializableStreaming]` (a subclass of `[PicoSerializable]`) | **streaming only** |
+
+A type reached only through `Serialize<T>()` / `Deserialize<T>()` call sites gets no streaming reader —
+`HasStreamingDelegate<T>()` is `false` — and its serializer/deserializer are unaffected. When an attribute
+declaration and a call site disagree, the **union** is used (so nothing needed at run time is missing) and
+**`PICOSERDE009`** reports the conflict. A streamed polymorphic base propagates the capability to its derived
+types through the poly reader.
+
+`[GenerateSerializer(typeof(T))]` also works at assembly level: `[assembly: GenerateSerializer(typeof(T))]`.
 
 ### Strict Deserialization (fail-loud, STJ-compatible semantics)
 
@@ -467,9 +490,11 @@ variant's own `Serialize` 1,117 B, its streaming reader 1,067 B, its deserialize
 Two consequences worth knowing before pointing it at a large hierarchy:
 
 - **The serializer and deserializer are duplicated by design** (the base's `switch` is what picks the variant
-  and writes the discriminator, so it has to know every variant's shape). Streaming is not: it is emitted for
-  every type, and it is **59% of the generated text** (96 of 134 lines per variant) and **43,537 B** of the
-  probe's 566,474 B of native MethodCode - for a path most callers never take.
+  and writes the discriminator, so it has to know every variant's shape). Streaming is not duplicated: it is
+  a separate emitter per type, **59% of the generated text** (96 of 134 lines per variant) and **43,537 B** of
+  the probe's 566,474 B of native MethodCode. The probe carries `[PicoSerializable]`, which declares all
+  capabilities, so its streaming readers are in that count; a type reached only through `Serialize<T>` /
+  `Deserialize<T>` call sites gets none (see [Capabilities](#capabilities--what-a-generator-emits-for-a-type)).
 - **If you do not need the discriminator on the wire**, dropping `[PicoPolymorphic]`/`[PicoDerivedType]` and
   dispatching by a hand-written registry removes both copies; the wire bytes are unchanged (measured
   downstream on a 138-variant hierarchy: IL -212,480 B, AOT -429,056 B, golden unchanged).
@@ -671,7 +696,7 @@ members — its format is flat).
 the same generated file name (internal helper names get a stable hashed `UniqueName` suffix); `PICOSERDE003` a recursive member was skipped by a
 section-based format; `PICOSERDE004` a member shape the format cannot represent (nested list, nullable value-type element, null object element,
 collection dictionary value) was skipped; `PICOSERDE005` an anonymous-type collection member was skipped because our anonymous-type emitter only
-has the JSON form so far — a gap in our emitter, not a format limit; `PICOSERDE007` a type named by `[GenerateSerializer(typeof(T))]` /
+has the JSON form so far — a gap in our emitter, not a format limit; `PICOSERDE009` a call site needs a capability the attribute did not declare (the union is used; the warning says the declaration is stale); `PICOSERDE007` a type named by `[GenerateSerializer(typeof(T))]` /
 `[PicoSerializable]` exposes neither a primary constructor nor a public parameterless one, so no reader could build it — reported and skipped instead
 of emitted, because generated code for it would not compile (add such a constructor, or let a call site name the type). The matrix behind `003`/`004` is [Format limits](#format-limits-what-each-wire-format-cannot-express); the chunked
 reader itself (dual-mode `ReadOnlySpan<byte>` + `ReadOnlySequence<byte>` / `PipeReader`, chunk boundaries included) is
@@ -679,7 +704,8 @@ reader itself (dual-mode `ReadOnlySpan<byte>` + `ReadOnlySequence<byte>` / `Pipe
 
 **Custom/advanced registration** (scripts or hand-written serializers): `JsonSerializer.RegisterStreaming<T>(StreamingFunc<JsonReader, T> func)` with
 `where T : notnull`, and `HasStreamingDelegate<T>()` reports whether a delegate is registered; the generator emits that registration in a
-`ModuleInitializer` for every discovered type.
+`ModuleInitializer` for a type with the streaming capability — a `DeserializeFromStreamAsync<T>` call site or an attribute declaration (see
+[Capabilities](#capabilities--what-a-generator-emits-for-a-type)).
 
 > Repository architecture, the feature bullet list that went with it, the three-layer test split and the per-module cross-validation: [`docs/testing-and-ci.md`](docs/testing-and-ci.md).
 

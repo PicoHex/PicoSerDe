@@ -159,7 +159,7 @@ internal static class GenPipeline
             attrs
         );
 
-    /// <summary>Pipeline B — types discovered through <c>[PicoSerializable]</c>.</summary>    /// <summary>Pipeline B — types discovered through <c>[PicoSerializable]</c>.</summary>
+    /// <summary>Pipeline B — types discovered through <c>[PicoSerializable]</c>.</summary>
     internal static IncrementalValuesProvider<TypeInfo> AttributeDriven(
         IncrementalGeneratorInitializationContext context,
         FormatConfig config,
