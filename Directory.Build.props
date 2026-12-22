@@ -33,7 +33,10 @@
 
   <PropertyGroup>
     <InterceptorsNamespaces>$(InterceptorsNamespaces);__PicoSerDe_$(AssemblyName.Replace('.','_').Replace('-','_').Replace(' ','_'))</InterceptorsNamespaces>
-    <Features>$(Features);Interceptors</Features>
+    <!-- .NET 11 runtime async (preview): the CLR/JIT handles suspend/resume instead of the compiler
+         emitting an async state machine. Needs `=on`; net11.0 needs no EnablePreviewFeatures.
+         Experiment branch: remove this line to fall back to state machines. -->
+    <Features>$(Features);Interceptors;runtime-async=on</Features>
   </PropertyGroup>
 
   <PropertyGroup>
