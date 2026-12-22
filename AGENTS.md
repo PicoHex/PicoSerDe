@@ -21,6 +21,14 @@ tracked doc or a commit message instead.
 - Release dry run: `pwsh -NoProfile -File scripts/release.ps1 -DryRun` — prints `API changed` and
   `next version`, writes nothing and tags nothing (`scripts/release.ps1:309-316`).
 
+- **.NET 11 runtime async is ON** (`<Features>runtime-async=on</Features>` in `Directory.Build.props`, adopted
+  v2026.20.1): the CLR/JIT does suspend/resume instead of a compiler-generated async state machine. Measured
+  then: own libs −4.2% bytes, state machines Core 4→0 / Jetson 4→2, perf within noise. Two things bite:
+  **(1)** a csproj that sets `<Features>…</Features>` outright overrides `Directory.Build.props` (evaluated
+  first) — three test projects did, so they now append to `$(Features)`; **(2)** an incremental build does
+  not notice a `Features` change, so when toggling it use `--no-incremental` or you measure the old mode.
+  **`async IAsyncEnumerable` iterators stay state machines** — runtime async does not cover them.
+
 ## Format capability rule (iron rule)
 
 **Never support a construct the wire format itself cannot express, and never simulate one with an encoding

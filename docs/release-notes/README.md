@@ -7,6 +7,7 @@
 
 | 版本 | 文件 | 性质 | 跨包影响（同时引用兄弟包时） |
 |---|---|---|---|
+| `v2026.20.1` | [`v2026.20.1.md`](v2026.20.1.md) | **y bump**：`API changed: false`（无 API 变化）+ **.NET 11 runtime async 开启**（`<Features>runtime-async=on</Features>`；自有库 −4.2% 字节，状态机 Core 4→0 / Jetson 4→2）| 无（无签名变化；async iterator 仍是状态机） |
 | `v2026.20.0` | [`v2026.20.0.md`](v2026.20.0.md) | **y bump**：`PicoSerDe.Core` **+4/-0**（`[PicoSerializableStreamingAttribute]`）+ **按能力生成**（streaming reader 只给真 stream 的类型）+ `PICOSERDE009` 冲突诊断 + assembly 级 `GenerateSerializer` 打通 | 无破坏；`HasStreamingDelegate<T>()` 只对真的被 stream 的类型为 true |
 | `v2026.19.0` | [`v2026.19.0.md`](v2026.19.0.md) | **x bump**：`API changed: true`（`PicoYaml` **+5/-3**，三个 `YamlReader` 构造加可选参数 ⇒ **二进制不兼容**）+ **栈溢出修复**（v18.3 引入的 `List<TimeSpan>`）+ **约 50 格缺臂**改 `PICOSERDE006` + drop + `YamlOptions.MaxTokens` | **有**：用旧 ctor 签名编译过的消费者需重新编译 |
 | `v2026.18.3` | [`v2026.18.3.md`](v2026.18.3.md) | **性能**：`decimal`/`Guid`/`TimeSpan` 改从 wire span 直接读，**每标量 40/96/64 B/op → 0**；`api/` **+0/-0**、输入集零变化（682 行语料 0 处不一致）| **无**（无行为变化；仓库基准判不出，改动在 ±10% 分辨率之下）|
