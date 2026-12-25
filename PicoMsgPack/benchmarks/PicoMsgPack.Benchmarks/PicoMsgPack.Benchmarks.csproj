@@ -14,6 +14,17 @@
     -->
     <PublishAot>false</PublishAot>
     <TrimMode>partial</TrimMode>
+    <!-- This project is JIT-only by construction (see the note above).
+         MessagePack 4.x annotates its default options path as
+         RequiresDynamicCode/RequiresUnreferencedCode, which is exactly the path
+         this benchmark exists to measure. Clearing IsAotCompatible and the trim
+         analyzer stops those deliberate JIT call sites being reported as IL2026
+         / IL3050; the AOT benchmark passes MessagePackSerializerOptions.DefaultAot
+         instead. The trimming properties above are inherited warnings, not a
+         claim: Directory.Build.props sets IsAotCompatible=true and
+         Directory.Build.targets sets IsTrimmable=true for every .NETCoreApp. -->
+    <IsAotCompatible>false</IsAotCompatible>
+    <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
 <IsPackable>false</IsPackable>
   </PropertyGroup>
 

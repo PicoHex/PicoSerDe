@@ -4,7 +4,7 @@ namespace PicoMsgPack.Tests;
 // the shape MessagePack-CSharp emits, instead of the 28-character "O" string.
 //
 // These tests are the interoperability contract with the reference implementation
-// (MessagePack 3.1.x, same process, both directions):
+// (MessagePack 4.1.x, same process, both directions):
 //   * our serializer writes  -> `MessagePackSerializer.Deserialize<DateTime>` reads
 //   * `MessagePackSerializer.Serialize<DateTime>` writes -> our generated reader reads
 //   * the values must be EQUAL TO THE TICK — "it did not throw" is not the assertion.

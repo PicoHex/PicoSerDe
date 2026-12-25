@@ -46,9 +46,9 @@ jobs:
       - name: Restore
         run: |
           mkdir -p ./artifacts/nupkg
-          # No locked mode: nothing is committed to lock AGAINST. Four third-party
-          # versions in Directory.Packages.props are deliberately floating (MessagePack
-          # 3.1.*, Tomlyn 2.11.*, YamlDotNet 18.*, Microsoft.Extensions.Configuration.Ini
+          # No locked mode: nothing is committed to lock AGAINST. Every dependency in
+          # Directory.Packages.props is deliberately floating (MessagePack 4.1.*, Tomlyn
+          # 2.11.*, YamlDotNet 18.1.*, Microsoft.Extensions.Configuration.Ini
           # 11.0.*), and a plain restore takes the newest release inside each declared
           # range on every run -- the packages.lock.json this writes is a local record of
           # what that resolution was, gitignored and never replayed. It survives the run

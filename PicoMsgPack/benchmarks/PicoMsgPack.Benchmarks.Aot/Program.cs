@@ -1,4 +1,5 @@
 using MpLib = MessagePack.MessagePackSerializer;
+using MpOpts = MessagePack.MessagePackSerializerOptions;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // This benchmark exists because the unified MsgPack benchmark CANNOT run under
@@ -46,9 +47,9 @@ var metrics = new AotMetrics
 };
 
 var personPico = MsgPackSerializer.SerializeToUtf8Bytes(person);
-var personMp = MpLib.Serialize(person);
+var personMp = MpLib.Serialize(person, MpOpts.DefaultAot);
 var metricsPico = MsgPackSerializer.SerializeToUtf8Bytes(metrics);
-var metricsMp = MpLib.Serialize(metrics);
+var metricsMp = MpLib.Serialize(metrics, MpOpts.DefaultAot);
 
 // Roles are positional: ours = PicoMsgPack, theirs = MessagePack-CSharp. The table
 // runs the pair through BenchRoleGuard (candidate must be a Pico* name), so the two
@@ -58,22 +59,22 @@ var table = new ProtocolTable("PicoMsgPack", "MessagePack-CSharp");
 table.Compare(
     "Person — Serialize",
     () => MsgPackSerializer.SerializeToUtf8Bytes(person),
-    () => MpLib.Serialize(person)
+    () => MpLib.Serialize(person, MpOpts.DefaultAot)
 );
 table.Compare(
     "Person — Deserialize",
     () => MsgPackSerializer.Deserialize<AotPerson>(personPico),
-    () => MpLib.Deserialize<AotPerson>(personMp)
+    () => MpLib.Deserialize<AotPerson>(personMp, MpOpts.DefaultAot)
 );
 table.Compare(
     "Metrics — Serialize",
     () => MsgPackSerializer.SerializeToUtf8Bytes(metrics),
-    () => MpLib.Serialize(metrics)
+    () => MpLib.Serialize(metrics, MpOpts.DefaultAot)
 );
 table.Compare(
     "Metrics — Deserialize",
     () => MsgPackSerializer.Deserialize<AotMetrics>(metricsPico),
-    () => MpLib.Deserialize<AotMetrics>(metricsMp)
+    () => MpLib.Deserialize<AotMetrics>(metricsMp, MpOpts.DefaultAot)
 );
 
 table.Print();

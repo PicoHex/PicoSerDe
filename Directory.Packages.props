@@ -21,20 +21,24 @@
     <PackageVersion Include="Microsoft.SourceLink.GitHub" Version="11.0.*" />
 
     <!-- Testing -->
-    <PackageVersion Include="TUnit" Version="1.83.*" />
+    <PackageVersion Include="TUnit" Version="1.95.*" />
 
     <!-- Benchmarking -->
     <PackageVersion Include="PicoBench" Version="2026.4.*" />
 
-    <!-- Source generators (Roslyn) -->
-    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.9.*" />
+    <!-- Source generators (Roslyn). Held at the compiler's own band, not the newest
+         on the feed: Microsoft.CodeAnalysis.CSharp 5.13.0 is newer than the Roslyn
+         compiler in the .NET SDK (11.0.100 ships 5.12.0), so every consumer reports
+         CS9057 and the generator is skipped. 5.12.* is the newest usable band until
+         the SDK's compiler moves; migrate the band with the SDK, not before it. -->
+    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.12.*" />
 
     <!-- Third-party serialization libraries (cross-validation / benchmarks).
-         All four are referenced by tests and benchmarks only, never by src,
+         All of these are referenced by tests and benchmarks only, never by src,
          so their float costs the test suite and not shipped code. -->
     <PackageVersion Include="ini-parser-netstandard" Version="2.5.*" />
     <PackageVersion Include="Microsoft.Extensions.Configuration.Ini" Version="11.0.*" />
-    <PackageVersion Include="MessagePack" Version="3.1.*" />
+    <PackageVersion Include="MessagePack" Version="4.1.*" />
     <PackageVersion Include="Tommy" Version="3.1.*" />
     <PackageVersion Include="Tomlyn" Version="2.11.*" />
     <!-- Narrowed from 18.* down to the current minor, per the policy above. -->
