@@ -21,7 +21,7 @@
     <PackageVersion Include="Microsoft.SourceLink.GitHub" Version="11.0.*" />
 
     <!-- Testing -->
-    <PackageVersion Include="TUnit" Version="1.95.*" />
+    <PackageVersion Include="TUnit" Version="1.96.*" />
 
     <!-- Benchmarking -->
     <PackageVersion Include="PicoBench" Version="2026.4.*" />
